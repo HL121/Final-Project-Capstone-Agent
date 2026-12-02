@@ -1,0 +1,25 @@
+[project]
+name = "chatbi"
+version = "0.1.0"
+description = "Root Cause Analysis"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.109.0",
+    "uvicorn>=0.27.0",
+    "openai-agents[litellm]>=0.22",
+    "google-cloud-aiplatform>=1.40.0",
+    "httpx[socks]>=0.27",
+    "python-dotenv>=1.0",
+    "google-genai>=1.0",
+    "duckdb",
+    "pandas",
+    "pyarrow",
+]
+
+[dependency-groups]
+dev = [
+    "google-cloud-bigquery[bqstorage]>=3.46.2",
+    "ipykernel>=7.3.0",
+    "jupyter>=1.1.1",
+    "matplotlib>=3.10.9",
+]
