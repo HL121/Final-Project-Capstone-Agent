@@ -53,6 +53,85 @@ flowchart TD
 
 ## 模块说明
 
+### Phase 2：子 Agent 分工
+
+Query 负责取数，Attribution 负责找原因，Report 负责写成报告。Query 和 Attribution 是并列的，都通过 Metrics MCP 取数；Report 只读它们的结果，不自己取数。
+
+**各 agent 如何使用 Metrics MCP**
+
+| Agent | `get_metric` | `query_metric` | `run_sql` | `detect_anomaly` |
+|---|---|---|---|---|
+| Query Agent | 问题涉及已定义的指标时，先查口径再写 SQL | 不用 | 执行自己写的 SQL | 不用 |
+| Attribution Agent | 每拆一层查一次，拿到可拆的因子和允许的维度 | 取各因子、各切片的数 | 不直接用；registry 以外的数交给 Query Agent | 第一步确认异常 |
+| Report Agent | 不用 | 不用 | 不用 | 不用 |
+
+Report Agent 不调用 Metrics MCP，只读 Query 和 Attribution 的输出，所以报告里不会出现新算的数字。
+
+**Metrics MCP**（工具层，不是 agent，Query 和 Attribution 都依赖它，最先做）
+
+| 工具 | 作用 |
+|---|---|
+| `get_metric` | 输入指标名，返回它的描述、公式、拆解方式（`decomposition`）和允许的维度 |
+| `query_metric` | 输入指标、时间段和维度，按 registry 拼 SQL 并执行 |
+| `run_sql` | 执行一条只读 SELECT，并限制返回行数 |
+| `detect_anomaly` | 比较当前周期和基线周期，超过阈值就标记为异常 |
+
+每次查询都返回一个 `query_id`，后面用来核对数字。
+
+**Events MCP**（工具层，只有 Attribution 使用）
+
+| 工具 | 作用 |
+|---|---|
+| `search_events` | 输入时间段和切片（如 `browser = 'Safari'`，可不填），返回这段时间内影响该切片或全站的业务事件（发版、营销活动、节假日、埋点变更等） |
+
+Attribution 在下钻找到变化最集中的切片后调用它，把时间和范围都吻合的事件作为候选原因。事件数据来自 Phase 1 构建的业务事件；Query 和 Report 不调用它。
+
+**1. Query Agent：回答临时取数问题**
+
+- **负责**：registry 覆盖不到的问题，比如"上周卖得最好的 5 个品类""Safari 用户里新老访客各占多少"。
+- **流程**：
+  1. 理解问题，把"苹果浏览器"这类说法对应到 `browser = 'Safari'`；
+  2. 如果问题涉及 registry 里的指标（比如"卖得好"指 GMV），先用 `get_metric` 查口径；再对照 `schema.md` 写 SQL；
+  3. 检查是否只读；
+  4. 调用 `run_sql` 执行，出错时根据报错修改后重试。
+- **输入**：一个自然语言问题。
+- **输出**：结果表、使用的 SQL 和 `query_id`。
+
+**2. Attribution Agent：解释一个指标为什么变化**
+
+- **负责**：找出变化的原因。
+- **流程**：
+  1. 用 `detect_anomaly` 确认确实异常；
+  2. 用 `get_metric` 拿到 `decomposition`，用 `query_metric` 取各因子的数，找出变化最大的因子，比如 GMV 拆到转化率；
+  3. 用 `get_metric` 拿到该因子允许的维度，用 `query_metric` 逐个维度下钻，计算各切片的贡献，比如找到 Safari；比率指标的变化要拆成率效应和结构效应；
+  4. 用 Events MCP 的 `search_events` 查同一时间段、同一切片的业务事件，比如 Safari 版本发布。
+
+  下一步拆什么、切哪个维度，根据上一步的结果决定。
+- **取数**：直接调用 `query_metric`；只有需要 registry 以外的数时，才请 Query Agent 写临时 SQL。查事件用 `search_events`。
+- **输入**：一个归因任务，包括指标、当前周期和基线周期。Phase 2 先用手写的 JSON 测试。
+- **输出**：
+  - 拆解和下钻的路径；
+  - 根因：指标、维度、切片、贡献，以及关联的事件；
+  - 已排除的原因；
+  - 全部 `query_id`。
+
+**3. Report Agent：把结果写成报告**
+
+- **负责**：把 Query Agent 或 Attribution Agent 的结果整理成给业务人员看的报告。
+- **流程**：
+  1. 写结论；
+  2. 列出数据证据，每个数字都标注 `query_id`；
+  3. 选择图表，比如趋势用折线图，切片对比用条形图，拆解用瀑布图；
+  4. 写已排除的原因和行动建议。
+- **输入**：Attribution 的归因结果，或 Query 的结果表。
+- **输出**：一份结构化的报告（JSON），由前端渲染。Phase 3 由 Critic 对照 `query_id` 逐个核对报告里的数字。
+
+
+------------------------------------------------------------------------------------
+
+
+
+
 ### Agent 侧（负责思考）
 
 - **Planner Agent（Router + Planner）**：识别用户意图，分流到取数、归因或报表流程，并根据中间结果动态选择工具及后续下钻方向。
