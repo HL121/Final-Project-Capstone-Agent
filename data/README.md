@@ -24,6 +24,7 @@ Notation: `Σ x` = sum of x, `# x` = number of distinct x. Orders are dated by `
 | 退货率 | `return_rate = (paid_gmv − net_gmv) / paid_gmv` |
 | 客单价 | `aov = paid_gmv / orders` |
 | 每单件数 | `items_per_order = # order_items.id where orders.status ≠ 'Cancelled' / orders` |
+| 每件支付金额 | `paid_value_per_item = paid_gmv / # order_items.id where orders.status ≠ 'Cancelled'` |
 | 毛利 | `gross_margin = Σ (order_items.sale_price − products.cost) where orders.status ≠ 'Cancelled'` |
 | 毛利率 | `margin_rate = gross_margin / paid_gmv` |
 | 新用户数 | `new_users = # users.id` |
@@ -42,7 +43,7 @@ Any metric can be the starting point. A change is explained in two ways:
 paid_gmv     = gross_gmv × (1 − cancel_rate)
 net_gmv      = paid_gmv × (1 − return_rate)
 gross_gmv    = sessions × conversion_rate × value_per_item      (within ~1% per week)
-aov          = items_per_order × value per paid item
+aov          = items_per_order × paid_value_per_item
 gross_margin = paid_gmv × margin_rate
 ```
 
