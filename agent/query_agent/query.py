@@ -18,7 +18,7 @@ from mcp.types import CallToolResult, TextContent
 from openai import APIConnectionError, AuthenticationError, InternalServerError, PermissionDeniedError, RateLimitError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 VERTEX_MODEL = "vertex_ai/gemini-3.5-flash"
 MAX_ATTEMPTS = 3
 Cell = str | int | float | bool | None

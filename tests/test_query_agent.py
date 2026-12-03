@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, call, patch
 from httpx import Request, Response
 from openai import APITimeoutError, RateLimitError
 
-from agent.query import QueryPlan, _answer_question, _tool_payload, run_query
+from agent.query_agent.query import QueryPlan, _answer_question, _tool_payload, run_query
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,7 +53,7 @@ class QueryAgentTests(IsolatedAsyncioTestCase):
         make_plan = AsyncMock(side_effect=[throttled, APITimeoutError(request), query_plan()])
         execute_sql = AsyncMock(return_value=result_payload())
 
-        with patch("agent.query.asyncio.sleep", new_callable=AsyncMock) as sleep:
+        with patch("agent.query_agent.query.asyncio.sleep", new_callable=AsyncMock) as sleep:
             answer = await _answer_question(QUESTION, make_plan, execute_sql)
 
         self.assertEqual(answer.status, "ok")
@@ -233,7 +233,7 @@ class QueryAgentIntegrationTests(TestCase):
 
         with (
             patch.dict(os.environ, {**METRICS_ENV, "LITELLM_LOCAL_MODEL_COST_MAP": "True"}),
-            patch("agent.query.Runner.run", side_effect=plan_with_real_metric) as runner,
+            patch("agent.query_agent.query.Runner.run", side_effect=plan_with_real_metric) as runner,
         ):
             answer = asyncio.run(run_query(QUESTION))
 

@@ -187,12 +187,12 @@ Query Agent 通过 Vertex AI 调用 `vertex_ai/gemini-3.5-flash`。本地需要 
 
 ```bash
 uv sync --frozen --no-dev
-uv run --no-dev python -m agent.query "2026年11月19日至25日，支付 GMV 最高的 5 个品类是什么？"
+uv run --no-dev python -m agent.query_agent.query "2026年11月19日至25日，支付 GMV 最高的 5 个品类是什么？"
 ```
 
 模型可以调用 `get_metric` 查口径，应用在同一个 Metrics MCP 会话中通过 `run_sql` 执行生成的 SQL。默认使用 `data/business-records/generated` 下的注入数据。查询时间按 UTC 使用 `[start, end)`，例如 11 月 19 日至 25 日对应 `[2026-11-19, 2026-11-26)`。相对日期以数据最后一天为基准，“上周”取最近一个已结束的周一至周日，“最近 7 天”取截至数据最后一天的滚动七天。
 
-在异步代码中使用 `from agent.query import run_query`，调用 `await run_query(question)` 得到 Pydantic `QueryResult`。`ok` 和 `partial` 提供实际执行的 `sql`、`query_id`、`columns`、`rows` 和 `row_count`。如果仍超过工具的行数上限，返回 `partial` 和 `truncated: true`。其他状态包括 `needs_clarification`（需要澄清）、`unsupported`（超出取数范围）和 `error`（执行失败），具体说明见 `message`。
+在异步代码中使用 `from agent.query_agent.query import run_query`，调用 `await run_query(question)` 得到 Pydantic `QueryResult`。`ok` 和 `partial` 提供实际执行的 `sql`、`query_id`、`columns`、`rows` 和 `row_count`。如果仍超过工具的行数上限，返回 `partial` 和 `truncated: true`。其他状态包括 `needs_clarification`（需要澄清）、`unsupported`（超出取数范围）和 `error`（执行失败），具体说明见 `message`。
 
 **2. Attribution Agent：解释一个指标为什么变化**
 
