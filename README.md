@@ -90,9 +90,10 @@ server.streamable_http_app()                      # HTTP，在 app.py 中挂载�
 
 - 除 `get_metric` 外，每次调用都返回 `query_id`；SQL、参数和结果记录在内存（`QUERY_LOG`）和 `logs/queries.jsonl` 中。
 - 参数有误时返回 `{"error": "..."}`，说明哪里不对以及可用的取值，不会抛异常。
-- 数据库只能读取数据目录，不能读其他文件、安装扩展或修改配置。
-- 环境变量：`METRIC_REGISTRY_PATH` 切换 registry；`METRICS_DATA_DIR` 切换数据目录（例如注入异常后的 scenario），目录里必须是真实文件，不能是符号链接。
+- 数据库只能读取 7 张表的 parquet 文件，不能读其他文件、安装扩展或修改配置。
+- 环境变量：`METRIC_REGISTRY_PATH` 切换 registry；`METRICS_DATA_DIR` 指向存放改动过的表的目录（例如注入异常后的 `data/business-records/generated`），该目录中有的表用它的版本，没有的表用 `data/base/` 的。数据库只允许读取这些表的 parquet 文件，同一目录下的 `ground_truth.json` 等文件无法读取。文件必须是真实文件，不能是符号链接。
 - 用的是 MCP Python SDK 2.x（`from mcp.server.mcpserver import MCPServer`），不是 1.x 的 `FastMCP`。
+- **开发和部署时使用注入后的数据**：不设置 `METRICS_DATA_DIR` 时读的是原始数据，没有注入的异常。在 `.env` 和 Cloud Run 中设置 `METRICS_DATA_DIR=data/business-records/generated`。
 
 **开发 agent 时的注意事项**
 
@@ -102,27 +103,72 @@ server.streamable_http_app()                      # HTTP，在 app.py 中挂载�
 4. **派生数字要能追溯。** 变化率、贡献度等由代码根据查询结果计算，并带上来源 `query_id`；LLM 不自己算数字。
 5. **取值很多的维度要截取。** `brand` 等维度有上千个取值，下钻时只保留贡献最大的前几个切片，再交给 LLM。
 6. **Query Agent 写 SQL 时**，参照 `get_metric` 返回的 SQL 模板、`sql_placeholders` 和维度的 join，保证口径和 `query_metric` 一致；结果 `truncated: true` 时，应改为先聚合，而不是取明细。
-7. **连接方式。** agent 使用 OpenAI Agents SDK 的 MCP client 连接，并用 `tool_filter` 只开放上表中该 agent 需要的工具。
+7. **连接方式。** 见下方"agent 如何接入 MCP"。
 
 **Events MCP**（工具层，只有 Attribution 使用；已实现，代码在 `MCP/events/`）
 
 | 工具 | 输入 | 作用 |
 |---|---|---|
-| `search_events` | `start, end, dimension=None, value=None` | 返回 `[start, end)` 内发生的业务事件（发版、营销活动、节假日、埋点变更等）。传入切片（如 `dimension="browser", value="Safari"`）时，只返回影响该切片或全站的事件 |
+| `search_events` | `start, end, dimension=None, value=None` | 返回 `[start, end)` 内的公开业务事件。有 `end_at` 的事件只要与范围重叠就返回；`end_at` 为空的事件（发版、一次性改动）只在开始时间落在范围内时返回。传入切片（如 `dimension="browser", value="Safari"`）时，只返回 `scope` 包含该切片的事件和 `scope` 为空（影响全站）的事件 |
 
-每个事件的格式：
+事件来自 `data/business-records/generated/records.json`（可用环境变量 `EVENTS_PATH` 切换），字段原样返回：
 
 ```json
-{"event_id": "ev_017", "start_date": "2026-10-13", "end_date": "2026-10-18", "type": "release",
- "title": "...", "description": "...", "affected": {"dimension": "browser", "value": "Safari"}}
+{"event_id": "...", "event_type": "website_release", "title": "...", "description": "...",
+ "start_at": "2025-01-20T00:00:00Z", "end_at": null, "recorded_at": "2025-01-20T00:05:00Z",
+ "scope": {"browser": ["Chrome"]}, "source": "deployment_log", "source_ref": "..."}
 ```
 
-- `start_date` 和 `end_date` 都包含在内；`type` 取 `release`、`marketing`、`holiday`、`tracking`、`other`；`affected` 使用 registry 中的维度名和取值，影响全站时为 `null`。
+- 只返回 `recorded_at` 早于数据截止日的事件。
 - 启动方式与 Metrics MCP 相同：`python -m MCP.events.server`。
-- 现在读取的是 `data/events_sample.json` 中的示例事件；异常注入完成后，用环境变量 `EVENTS_PATH` 指向真实的事件文件。
-- 事件文件中只放事件；"哪个事件是真正原因"写在 Ground Truth 中，agent 看不到。事件里要包含与异常无关的干扰事件。
+- Events MCP 只读取 `records.json`；`ground_truth.json`、`simulation_config.json` 等文件只用于评估，agent 无法访问。
+- 大部分事件是例行变更或干扰事件，没有实际影响。Attribution 要结合下钻结果判断：时间和范围吻合只是候选原因，不等于因果。
+- **待修正**：目前的 `event_id` 和 `source_ref` 带有事件角色（如 `case_020_distractor`、`background_021`），agent 能据此猜出答案。正式评估和调 Attribution prompt 之前，需要在生成数据时改成无含义的编号，角色只记在 `ground_truth.json` 中。
 
-Attribution 在下钻找到变化最集中的切片后调用它，把时间和范围都吻合的事件作为候选原因；时间吻合不等于因果。
+**工具层后续待做**
+
+| 内容 | 时间 |
+|---|---|
+| token 鉴权、在日志中记录调用的 agent、在 `app.py` 中挂载 HTTP 路径 | 写 `app.py` 时 |
+| `get_query(query_id)`：按 `query_id` 查询记录，供 Critic 核对数字 | Phase 3 |
+| GitHub MCP：用户确认后开 issue | Phase 4 |
+
+**agent 如何接入 MCP**
+
+agent 用 OpenAI Agents SDK 自带的 MCP client 连接 server，并用 `tool_filter` 只开放该 agent 需要的工具（对照上面的表）。开发时用 stdio：SDK 会自动启动 server 子进程。以下代码已经测试过：
+
+```python
+import os, sys
+from agents import Agent
+from agents.mcp import MCPServerStdio, create_static_tool_filter
+
+def mcp_server(module, tools):
+    return MCPServerStdio(
+        name=module.split(".")[1],
+        params={"command": sys.executable, "args": ["-m", module], "cwd": PROJECT_ROOT,
+                "env": {**os.environ, "METRICS_DATA_DIR": "data/business-records/generated"}},
+        tool_filter=create_static_tool_filter(allowed_tool_names=tools),
+        cache_tools_list=True,
+        client_session_timeout_seconds=60,   # 默认 5 秒；run_sql 最长可执行 30 秒
+    )
+
+metrics = mcp_server("MCP.metrics.server", ["get_metric", "query_metric", "detect_anomaly"])
+events = mcp_server("MCP.events.server", ["search_events"])
+
+async with metrics, events:                  # 连接在 async with 内有效
+    attribution_agent = Agent(
+        name="attribution",
+        instructions=ATTRIBUTION_PROMPT,
+        model=MODEL,                         # 如 LitellmModel("vertex_ai/gemini-3.5-flash")
+        mcp_servers=[metrics, events],
+    )
+    result = await Runner.run(attribution_agent, task)
+```
+
+- Query Agent 用 `mcp_server("MCP.metrics.server", ["get_metric", "run_sql"])`；Report Agent 不连接任何 MCP。
+- 工具结果是 JSON 文本；出错时为 `{"error": "..."}`，agent 应根据提示修改参数后重试。
+- 不经过 LLM、直接测试工具时，可以调用 `await metrics.call_tool("detect_anomaly", {...})`，或直接 import 函数，例如 `from MCP.metrics.query_metric import query_metric`。
+- 部署时改用 `MCPServerStreamableHttp` 连接 `app.py` 中挂载的 HTTP 路径，工具和参数不变。
 
 **1. Query Agent：回答临时取数问题**
 

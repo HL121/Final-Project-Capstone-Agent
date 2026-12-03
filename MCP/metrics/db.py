@@ -10,11 +10,13 @@ from pathlib import Path
 import duckdb
 
 ROOT = Path(__file__).resolve().parents[2]
-# Set METRICS_DATA_DIR to run on another copy of the data, e.g. a scenario with injected anomalies.
-DATA_DIR = Path(os.environ.get("METRICS_DATA_DIR", ROOT / "data" / "base")).resolve()
+BASE_DIR = ROOT / "data" / "base"
+# Set METRICS_DATA_DIR to a folder with changed tables (e.g. data with injected anomalies).
+# Tables found there are used; the others come from data/base.
+DATA_DIR = Path(os.environ["METRICS_DATA_DIR"]).resolve() if os.environ.get("METRICS_DATA_DIR") else None
 LOG_FILE = ROOT / "logs" / "queries.jsonl"
 
-TABLES = ["distribution_centers", "products", "users", "orders", "order_items", "inventory_items"]
+TABLES = ["distribution_centers", "products", "users", "orders", "order_items", "inventory_items", "events"]
 
 _database = None
 _lock = threading.Lock()
@@ -23,21 +25,35 @@ _lock = threading.Lock()
 QUERY_LOG = {}
 
 
+def table_files(table):
+    """Parquet files of a table: from DATA_DIR if it has the table, else from data/base.
+    events is a folder of yearly files; the other tables are single files."""
+    for folder in [DATA_DIR, BASE_DIR]:
+        if folder is None:
+            continue
+        if (folder / f"{table}.parquet").is_file():
+            return [str(folder / f"{table}.parquet")]
+        if (folder / table).is_dir():
+            return sorted(str(f) for f in (folder / table).glob("*.parquet"))
+    raise FileNotFoundError(f"No parquet files for table '{table}'")
+
+
 def get_connection():
     """Return a new cursor on the shared in-memory database (one per request).
 
-    The database can only read files in data/base/, and its settings are locked,
-    so a query cannot read other files, install extensions or change this.
+    The database can only read the parquet files of the tables (not other files in the
+    same folders, such as ground truth), and its settings are locked, so a query cannot
+    read other files, install extensions or change this.
     """
     global _database
     with _lock:
         if _database is None:
+            files = {table: table_files(table) for table in TABLES}
             _database = duckdb.connect()
             _database.execute("SET GLOBAL TimeZone = 'UTC'")
-            _database.execute(f"SET allowed_directories = ['{DATA_DIR}/']")
-            for table in TABLES:
-                _database.execute(f"CREATE VIEW {table} AS SELECT * FROM read_parquet('{DATA_DIR / table}.parquet')")
-            _database.execute(f"CREATE VIEW events AS SELECT * FROM read_parquet('{DATA_DIR / 'events'}/*.parquet')")
+            _database.execute(f"SET allowed_paths = {[f for paths in files.values() for f in paths]}")
+            for table, paths in files.items():
+                _database.execute(f"CREATE VIEW {table} AS SELECT * FROM read_parquet({paths})")
             _database.execute("SET enable_external_access = false")
             _database.execute("SET lock_configuration = true")
     return _database.cursor()
