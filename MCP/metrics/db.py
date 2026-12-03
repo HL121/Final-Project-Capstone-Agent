@@ -4,7 +4,7 @@ import json
 import os
 import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import duckdb
@@ -14,6 +14,7 @@ BASE_DIR = ROOT / "data" / "base"
 # Set METRICS_DATA_DIR to a folder with changed tables (e.g. data with injected anomalies).
 # Tables found there are used; the others come from data/base.
 DATA_DIR = Path(os.environ["METRICS_DATA_DIR"]).resolve() if os.environ.get("METRICS_DATA_DIR") else None
+ANALYSIS_ONLY = os.environ.get("METRICS_ANALYSIS_ONLY") == "1"
 LOG_FILE = ROOT / "logs" / "queries.jsonl"
 
 TABLES = ["distribution_centers", "products", "users", "orders", "order_items", "inventory_items", "events"]
@@ -52,8 +53,23 @@ def get_connection():
             _database = duckdb.connect()
             _database.execute("SET GLOBAL TimeZone = 'UTC'")
             _database.execute(f"SET allowed_paths = {[f for paths in files.values() for f in paths]}")
+            row_filters = {}
+            if ANALYSIS_ONLY:
+                from .get_metric import ANALYSIS_END
+
+                cutoff = date.fromisoformat(ANALYSIS_END)
+                before_cutoff = f"WHERE created_at < TIMESTAMPTZ '{cutoff} 00:00:00+00'"
+                row_filters = dict.fromkeys(("users", "orders", "inventory_items"), before_cutoff)
+                # The order timestamp defines an item's analysis window. The orders view was already scoped.
+                row_filters["order_items"] = "WHERE order_id IN (SELECT order_id FROM orders)"
+                # The registry dates a session by its first event and uses the whole session to detect a purchase.
+                row_filters["events"] = (
+                    "WHERE session_id IN (SELECT session_id "
+                    f"FROM read_parquet({files['events']}) {before_cutoff})"
+                )
             for table, paths in files.items():
-                _database.execute(f"CREATE VIEW {table} AS SELECT * FROM read_parquet({paths})")
+                row_filter = row_filters.get(table, "")
+                _database.execute(f"CREATE VIEW {table} AS SELECT * FROM read_parquet({paths}) {row_filter}")
             _database.execute("SET enable_external_access = false")
             _database.execute("SET lock_configuration = true")
     return _database.cursor()

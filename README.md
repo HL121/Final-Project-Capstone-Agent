@@ -165,14 +165,14 @@ async with metrics, events:                  # 连接在 async with 内有效
     result = await Runner.run(attribution_agent, task)
 ```
 
-- Query Agent 用 `mcp_server("MCP.metrics.server", ["get_metric", "run_sql"])`；Report Agent 不连接任何 MCP。
+- Query Agent 通过同一个 Metrics MCP 会话查口径和执行 SQL。Report Agent 接收子 Agent 的结构化结果。
 - 工具结果是 JSON 文本；出错时为 `{"error": "..."}`，agent 应根据提示修改参数后重试。
 - 不经过 LLM、直接测试工具时，可以调用 `await metrics.call_tool("detect_anomaly", {...})`，或直接 import 函数，例如 `from MCP.metrics.query_metric import query_metric`。
 - 部署时改用 `MCPServerStreamableHttp` 连接 `app.py` 中挂载的 HTTP 路径，工具和参数不变。
 
 **1. Query Agent：回答临时取数问题**
 
-- **负责**：registry 覆盖不到的问题，比如"上周卖得最好的 5 个品类""Safari 用户里新老访客各占多少"。
+- **负责**：需要临时 SQL 的问题，比如“上周卖得最好的 5 个品类”或“Safari 的访客会话和登录会话各占多少”。
 - **流程**：
   1. 理解问题，把"苹果浏览器"这类说法对应到 `browser = 'Safari'`；
   2. 如果问题涉及 registry 里的指标（比如"卖得好"指 GMV），先用 `get_metric` 查口径；再对照 `schema.md` 写 SQL；
@@ -180,6 +180,19 @@ async with metrics, events:                  # 连接在 async with 内有效
   4. 调用 `run_sql` 执行，出错时根据报错修改后重试。
 - **输入**：一个自然语言问题。
 - **输出**：结果表、使用的 SQL 和 `query_id`。
+
+**本地运行**
+
+Query Agent 通过 Vertex AI 调用 `vertex_ai/gemini-3.5-flash`。本地需要 Google 应用默认凭据（ADC），首次设置时可运行 `gcloud auth application-default login`。通过 `VERTEXAI_PROJECT` 或 `GOOGLE_CLOUD_PROJECT` 指定项目，`VERTEXAI_LOCATION` 默认是 `global`。CLI 会读取仓库根目录的 `.env`。
+
+```bash
+uv sync --frozen --no-dev
+uv run --no-dev python -m agent.query "2026年11月19日至25日，支付 GMV 最高的 5 个品类是什么？"
+```
+
+模型可以调用 `get_metric` 查口径，应用在同一个 Metrics MCP 会话中通过 `run_sql` 执行生成的 SQL。默认使用 `data/business-records/generated` 下的注入数据。查询时间按 UTC 使用 `[start, end)`，例如 11 月 19 日至 25 日对应 `[2026-11-19, 2026-11-26)`。相对日期以数据最后一天为基准，“上周”取最近一个已结束的周一至周日，“最近 7 天”取截至数据最后一天的滚动七天。
+
+在异步代码中使用 `from agent.query import run_query`，调用 `await run_query(question)` 得到 Pydantic `QueryResult`。`ok` 和 `partial` 提供实际执行的 `sql`、`query_id`、`columns`、`rows` 和 `row_count`。如果仍超过工具的行数上限，返回 `partial` 和 `truncated: true`。其他状态包括 `needs_clarification`（需要澄清）、`unsupported`（超出取数范围）和 `error`（执行失败），具体说明见 `message`。
 
 **2. Attribution Agent：解释一个指标为什么变化**
 
