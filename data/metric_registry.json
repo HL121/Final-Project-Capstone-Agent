@@ -302,7 +302,7 @@
       "formula": "paid_gmv / orders",
       "base": "order_items",
       "sql": "SELECT {dimension} SUM(oi.sale_price) / COUNT(DISTINCT o.order_id) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
-      "decomposition": "aov = items_per_order × (paid_gmv / # order_items.id, where orders.status ≠ 'Cancelled')",
+      "decomposition": "aov = items_per_order × paid_value_per_item",
       "dimensions": [
         "gender",
         "age_group",
@@ -324,6 +324,27 @@
         "country",
         "acquisition_channel",
         "customer_type"
+      ]
+    },
+    {
+      "name": "paid_value_per_item",
+      "description": "Average sale price of a non-cancelled order item. Together with items_per_order it explains AOV.",
+      "formula": "paid_gmv / (# order_items.id, where orders.status ≠ 'Cancelled')",
+      "base": "order_items",
+      "sql": "SELECT {dimension} SUM(oi.sale_price) / COUNT(*) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
+      "decomposition": null,
+      "dimensions": [
+        "browser",
+        "session_channel",
+        "gender",
+        "age_group",
+        "country",
+        "acquisition_channel",
+        "customer_type",
+        "category",
+        "department",
+        "brand",
+        "distribution_center"
       ]
     },
     {

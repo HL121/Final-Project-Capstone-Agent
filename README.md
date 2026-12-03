@@ -67,24 +67,62 @@ Query 负责取数，Attribution 负责找原因，Report 负责写成报告。Q
 
 Report Agent 不调用 Metrics MCP，只读 Query 和 Attribution 的输出，所以报告里不会出现新算的数字。
 
-**Metrics MCP**（工具层，不是 agent，Query 和 Attribution 都依赖它，最先做）
+**Metrics MCP**（工具层，不是 agent，Query 和 Attribution 都依赖它；已实现，代码在 `MCP/metrics/`）
 
-| 工具 | 作用 |
-|---|---|
-| `get_metric` | 输入指标名，返回它的描述、公式、拆解方式（`decomposition`）和允许的维度 |
-| `query_metric` | 输入指标、时间段和维度，按 registry 拼 SQL 并执行 |
-| `run_sql` | 执行一条只读 SELECT，并限制返回行数 |
-| `detect_anomaly` | 比较当前周期和基线周期，超过阈值就标记为异常 |
+| 工具 | 输入 | 作用 |
+|---|---|---|
+| `get_metric` | `metric`（可选） | 不传：列出全部指标和一句话描述。传指标名：返回描述、公式、拆解（`decomposition`）、因子（`factors`）、SQL 模板及占位符说明、允许的维度（含 column 和 join） |
+| `query_metric` | `metric, start, end, dimension=None, grain=None` | 按 registry 拼 SQL 并执行，时间为 `[start, end)`。`dimension` 按维度切片；`grain` 为 `day` 或 `week`（从 `start` 起每 7 天一段，天数须为 7 的倍数）。返回 `rows: [{date, dimension_value, value}]` |
+| `run_sql` | `sql, limit=1000` | 执行一条只读 SELECT，最多返回 1000 行，超时 30 秒。返回 `columns`、`rows`、`truncated` |
+| `detect_anomaly` | `metric, start, end`（正好 7 天） | 本周值对比前 4 周的周均值得到变化率，再与过去 12 周的变化率比较：`score = (变化率 − 平时均值) / 平时标准差`，score 的绝对值 ≥ 3 为异常 |
 
-每次查询都返回一个 `query_id`，后面用来核对数字。
+用法：
 
-**Events MCP**（工具层，只有 Attribution 使用）
+```bash
+python -m MCP.metrics.server                     # stdio，供 Claude Desktop 等本地工具连接
+python -m MCP.metrics.query_metric               # 单独运行某个工具文件，打印示例结果
+```
 
-| 工具 | 作用 |
-|---|---|
-| `search_events` | 输入时间段和切片（如 `browser = 'Safari'`，可不填），返回这段时间内影响该切片或全站的业务事件（发版、营销活动、节假日、埋点变更等） |
+```python
+from MCP.metrics.server import server
+server.streamable_http_app()                      # HTTP，在 app.py 中挂载到 /mcp/metrics
+```
 
-Attribution 在下钻找到变化最集中的切片后调用它，把时间和范围都吻合的事件作为候选原因。事件数据来自 Phase 1 构建的业务事件；Query 和 Report 不调用它。
+- 除 `get_metric` 外，每次调用都返回 `query_id`；SQL、参数和结果记录在内存（`QUERY_LOG`）和 `logs/queries.jsonl` 中。
+- 参数有误时返回 `{"error": "..."}`，说明哪里不对以及可用的取值，不会抛异常。
+- 数据库只能读取数据目录，不能读其他文件、安装扩展或修改配置。
+- 环境变量：`METRIC_REGISTRY_PATH` 切换 registry；`METRICS_DATA_DIR` 切换数据目录（例如注入异常后的 scenario），目录里必须是真实文件，不能是符号链接。
+- 用的是 MCP Python SDK 2.x（`from mcp.server.mcpserver import MCPServer`），不是 1.x 的 `FastMCP`。
+
+**开发 agent 时的注意事项**
+
+1. **和基线比较时，与 `detect_anomaly` 使用同一种算法。** 基线是前 4 周各自周值的平均，而不是前 28 天的整体值：调用 `query_metric(..., grain="week")` 取 5 周，最后一周为本周，前 4 周取平均为基线。拆解因子、下钻切片、计算贡献都按这个口径，否则同一个指标的变化率会和 `detect_anomaly` 对不上（可加指标会差 4 倍，比率指标也会有偏差）。
+2. **`is_anomaly` 的阈值 3 是给巡检用的。** 用户主动提问时，即使 `|score| < 3` 也可以继续归因，但要在报告中写明 score，说明变化是否超出平时的波动范围。
+3. **时间范围。** 数据截止到 `2026-11-26`（不含），`end` 不能超过它；`net_gmv` 和 `return_rate` 在最后 14 天内不完整，不要用于判断异常。
+4. **派生数字要能追溯。** 变化率、贡献度等由代码根据查询结果计算，并带上来源 `query_id`；LLM 不自己算数字。
+5. **取值很多的维度要截取。** `brand` 等维度有上千个取值，下钻时只保留贡献最大的前几个切片，再交给 LLM。
+6. **Query Agent 写 SQL 时**，参照 `get_metric` 返回的 SQL 模板、`sql_placeholders` 和维度的 join，保证口径和 `query_metric` 一致；结果 `truncated: true` 时，应改为先聚合，而不是取明细。
+7. **连接方式。** agent 使用 OpenAI Agents SDK 的 MCP client 连接，并用 `tool_filter` 只开放上表中该 agent 需要的工具。
+
+**Events MCP**（工具层，只有 Attribution 使用；已实现，代码在 `MCP/events/`）
+
+| 工具 | 输入 | 作用 |
+|---|---|---|
+| `search_events` | `start, end, dimension=None, value=None` | 返回 `[start, end)` 内发生的业务事件（发版、营销活动、节假日、埋点变更等）。传入切片（如 `dimension="browser", value="Safari"`）时，只返回影响该切片或全站的事件 |
+
+每个事件的格式：
+
+```json
+{"event_id": "ev_017", "start_date": "2026-10-13", "end_date": "2026-10-18", "type": "release",
+ "title": "...", "description": "...", "affected": {"dimension": "browser", "value": "Safari"}}
+```
+
+- `start_date` 和 `end_date` 都包含在内；`type` 取 `release`、`marketing`、`holiday`、`tracking`、`other`；`affected` 使用 registry 中的维度名和取值，影响全站时为 `null`。
+- 启动方式与 Metrics MCP 相同：`python -m MCP.events.server`。
+- 现在读取的是 `data/events_sample.json` 中的示例事件；异常注入完成后，用环境变量 `EVENTS_PATH` 指向真实的事件文件。
+- 事件文件中只放事件；"哪个事件是真正原因"写在 Ground Truth 中，agent 看不到。事件里要包含与异常无关的干扰事件。
+
+Attribution 在下钻找到变化最集中的切片后调用它，把时间和范围都吻合的事件作为候选原因；时间吻合不等于因果。
 
 **1. Query Agent：回答临时取数问题**
 
@@ -153,8 +191,6 @@ Attribution 在下钻找到变化最集中的切片后调用它，把时间和�
 | `metrics-mcp` | 自己写 | 指标语义层：查询指标定义、按指标和维度查数、执行只读 SQL。所有查询都要经过权限校验：只允许单条 SELECT、只能访问本公司 dataset、限制返回行数和扫描量 |
 | `events-mcp` | 自己写 | 返回指定时间段内的营销活动、节假日、埋点变更等事件（数据来自 seed 脚本生成的 `events.json`） |
 | GitHub MCP | 第三方 | 查询 commit、PR、release，用于发版归因；也用来开 issue 把报告交给研发 |
-
-两个自建 server 使用官方 MCP Python SDK，走标准的 Streamable HTTP 传输，采用与企业 MCP 服务相同的标准通信协议。
 
 用 MCP 而不是在 agent 里直接写函数，原因有三：
 - **数据访问受控**：agent 代码里没有数据库 client，所有查询都必须经过 MCP 层的权限校验。
