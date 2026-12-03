@@ -1,0 +1,1708 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Private simulation scenario",
+  "type": "object",
+  "properties": {
+    "scenario_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "analysis_window": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "template_id": {
+            "type": "string",
+            "enum": [
+              "channel_operations_01",
+              "channel_operations_02",
+              "channel_operations_03",
+              "channel_operations_04",
+              "channel_operations_05",
+              "channel_operations_06",
+              "background_01",
+              "background_07",
+              "background_08",
+              "website_release_01",
+              "website_release_02",
+              "website_release_03",
+              "website_release_04",
+              "website_release_05",
+              "website_release_06",
+              "background_03",
+              "background_04",
+              "browser_incident_01",
+              "browser_incident_02",
+              "browser_incident_03",
+              "browser_incident_04",
+              "browser_incident_05",
+              "browser_incident_06",
+              "background_02",
+              "merchandising_01",
+              "merchandising_02",
+              "merchandising_03",
+              "merchandising_04",
+              "merchandising_05",
+              "merchandising_06",
+              "background_09",
+              "background_10",
+              "order_operations_01",
+              "order_operations_02",
+              "order_operations_03",
+              "order_operations_04",
+              "order_operations_05",
+              "order_operations_06",
+              "product_quality_01",
+              "product_quality_02",
+              "product_quality_03",
+              "product_quality_04",
+              "product_quality_05",
+              "product_quality_06",
+              "background_05",
+              "background_06",
+              "fulfillment_01",
+              "fulfillment_02",
+              "fulfillment_03",
+              "fulfillment_04",
+              "fulfillment_05",
+              "fulfillment_06",
+              "background_11",
+              "background_12",
+              "instrumentation_01",
+              "instrumentation_02",
+              "instrumentation_03",
+              "instrumentation_04",
+              "instrumentation_05",
+              "instrumentation_06",
+              "instrumentation_07",
+              "customer_operations_01",
+              "customer_operations_02",
+              "customer_operations_03",
+              "customer_operations_04",
+              "customer_operations_05",
+              "customer_operations_06",
+              "customer_operations_07",
+              "background_13",
+              "background_14"
+            ]
+          },
+          "template_parameters": {
+            "type": "object",
+            "properties": {
+              "session_channel": {
+                "type": "string",
+                "enum": [
+                  "Email",
+                  "Adwords",
+                  "Facebook",
+                  "YouTube",
+                  "Organic"
+                ]
+              },
+              "acquisition_channel": {
+                "type": "string",
+                "enum": [
+                  "Search",
+                  "Organic",
+                  "Facebook",
+                  "Email",
+                  "Display"
+                ]
+              },
+              "browser": {
+                "type": "string",
+                "enum": [
+                  "Chrome",
+                  "Safari",
+                  "Firefox",
+                  "IE",
+                  "Other"
+                ]
+              },
+              "category": {
+                "type": "string",
+                "minLength": 1
+              },
+              "department": {
+                "type": "string",
+                "enum": [
+                  "Men",
+                  "Women"
+                ]
+              },
+              "brand": {
+                "type": "string",
+                "minLength": 1
+              },
+              "country": {
+                "type": "string",
+                "minLength": 1
+              },
+              "distribution_center": {
+                "type": "string",
+                "minLength": 1
+              },
+              "age_group": {
+                "type": "string",
+                "enum": [
+                  "12-17",
+                  "18-24",
+                  "25-34",
+                  "35-44",
+                  "45-54",
+                  "55-64",
+                  "65+"
+                ]
+              },
+              "customer_type": {
+                "type": "string",
+                "enum": [
+                  "new",
+                  "returning"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "related_event_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "traffic_volume"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "session_channel": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Email",
+                              "Adwords",
+                              "Facebook",
+                              "YouTube",
+                              "Organic"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "operation": {
+                          "type": "string",
+                          "enum": [
+                            "remove",
+                            "clone"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "operation"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "visitor_mix"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "session_channel": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Email",
+                              "Adwords",
+                              "Facebook",
+                              "YouTube",
+                              "Organic"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "visitor_type": {
+                          "type": "string",
+                          "enum": [
+                            "guest",
+                            "logged_in"
+                          ]
+                        },
+                        "operation": {
+                          "type": "string",
+                          "enum": [
+                            "remove",
+                            "clone"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "visitor_type",
+                        "operation"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "purchase_completion"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "browser": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Chrome",
+                              "Safari",
+                              "Firefox",
+                              "IE",
+                              "Other"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "operation": {
+                          "type": "string",
+                          "enum": [
+                            "fail_purchase"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "operation"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "navigation_mix"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "browser": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Chrome",
+                              "Safari",
+                              "Firefox",
+                              "IE",
+                              "Other"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "target_event_type": {
+                          "type": "string",
+                          "enum": [
+                            "home",
+                            "department",
+                            "product",
+                            "cart"
+                          ]
+                        },
+                        "operation": {
+                          "type": "string",
+                          "enum": [
+                            "insert_navigation_event"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "target_event_type",
+                        "operation"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "product_mix"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "brand": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "category": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "department": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Men",
+                              "Women"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "target_category": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "target_category"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "basket_size"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "brand": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "category": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "department": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Men",
+                              "Women"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "item_count_delta": {
+                          "type": "integer",
+                          "enum": [
+                            -1,
+                            1
+                          ]
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "item_count_delta"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "order_cancellation"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "category": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "country": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "distribution_center": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "selection_fraction"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "order_return"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "brand": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "category": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "distribution_center": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "return_delay_days": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10
+                        },
+                        "delivery_observation_tail_days": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 12,
+                          "default": 0
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "return_delay_days"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "shipping_delay"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "distribution_center": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "delay_hours": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 168
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "delay_hours"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "delivery_delay"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "distribution_center": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "delay_hours": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 168
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "delay_hours"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "purchase_event_loss"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "browser": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Chrome",
+                              "Safari",
+                              "Firefox",
+                              "IE",
+                              "Other"
+                            ]
+                          }
+                        },
+                        "session_channel": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Email",
+                              "Adwords",
+                              "Facebook",
+                              "YouTube",
+                              "Organic"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "selection_fraction"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "session_event_loss"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "browser": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Chrome",
+                              "Safari",
+                              "Firefox",
+                              "IE",
+                              "Other"
+                            ]
+                          }
+                        },
+                        "session_channel": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Email",
+                              "Adwords",
+                              "Facebook",
+                              "YouTube",
+                              "Organic"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "selection_fraction"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "channel_misclassification"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "browser": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Chrome",
+                              "Safari",
+                              "Firefox",
+                              "IE",
+                              "Other"
+                            ]
+                          }
+                        },
+                        "session_channel": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Email",
+                              "Adwords",
+                              "Facebook",
+                              "YouTube",
+                              "Organic"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "target_channel": {
+                          "type": "string",
+                          "enum": [
+                            "Email",
+                            "Adwords",
+                            "Facebook",
+                            "YouTube",
+                            "Organic"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "target_channel"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "duplicate_page_events"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "browser": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Chrome",
+                              "Safari",
+                              "Firefox",
+                              "IE",
+                              "Other"
+                            ]
+                          }
+                        },
+                        "session_channel": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Email",
+                              "Adwords",
+                              "Facebook",
+                              "YouTube",
+                              "Organic"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "copies_per_event": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 3
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "copies_per_event"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "registration_volume"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "acquisition_channel": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Search",
+                              "Organic",
+                              "Facebook",
+                              "Email",
+                              "Display"
+                            ]
+                          }
+                        },
+                        "country": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "age_group": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "12-17",
+                              "18-24",
+                              "25-34",
+                              "35-44",
+                              "45-54",
+                              "55-64",
+                              "65+"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "operation": {
+                          "type": "string",
+                          "enum": [
+                            "remove",
+                            "clone"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "operation"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "repeat_order_activity"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "acquisition_channel": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "Search",
+                              "Organic",
+                              "Facebook",
+                              "Email",
+                              "Display"
+                            ]
+                          }
+                        },
+                        "country": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "age_group": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "12-17",
+                              "18-24",
+                              "25-34",
+                              "35-44",
+                              "45-54",
+                              "55-64",
+                              "65+"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "operation": {
+                          "type": "string",
+                          "enum": [
+                            "remove",
+                            "clone"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "selection_fraction",
+                        "operation"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "mechanism_id": {
+                      "const": "category_sales_reweighting"
+                    },
+                    "target_scope": {
+                      "type": "object",
+                      "properties": {
+                        "category": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "effect_window": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "Z$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "selection_fraction": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "selection_fraction"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "mechanism_id",
+                    "target_scope",
+                    "effect_window",
+                    "parameters"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "event_id",
+          "template_id",
+          "template_parameters",
+          "effects"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "scenario_id",
+    "seed",
+    "as_of",
+    "analysis_window",
+    "events"
+  ],
+  "additionalProperties": false
+}

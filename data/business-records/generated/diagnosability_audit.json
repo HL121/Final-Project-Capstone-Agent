@@ -1,0 +1,553 @@
+{
+  "summary": {
+    "total_public_logs": 96,
+    "effect_events_including_hidden": 27,
+    "public_effect_events": 25,
+    "hidden_effect_events": 2,
+    "explicit_small_effect_events": 6,
+    "primary_effect_events": 21,
+    "background_group_counts": {
+      "routine_checks": 8,
+      "page_styles": 8,
+      "product_information": 8,
+      "campaign_creatives": 7,
+      "merchandising_maintenance": 7,
+      "warehouse_maintenance": 7,
+      "customer_operations": 6
+    },
+    "no_injected_effect_public_events": 71,
+    "routine_no_effect_events": 51,
+    "competing_no_effect_events": 20,
+    "effect_selection_fraction_range": [
+      0.0191,
+      1.0
+    ],
+    "scope_effects_checked": 27,
+    "expected_direction_visible": 27,
+    "mild_signal_visible": 6,
+    "exploratory_two_std_signals": 21
+  },
+  "scope_checks": [
+    {
+      "investigation_id": "case_020",
+      "event_id": "case_020_event_01",
+      "mechanism": "conversion",
+      "scope": {
+        "browser": "Chrome"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "conversion_rate",
+      "clean_same_window": 0.32997762863534674,
+      "final_same_window": 0.19798657718120805,
+      "injection_difference": -0.1319910514541387,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.3355209527600744,
+      "prior_four_weeks_std": 0.005318386037959946,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_002",
+      "event_id": "case_002_event_01",
+      "mechanism": "cancel",
+      "scope": {
+        "category": "Jeans"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "cancel_rate",
+      "clean_same_window": 0.17433995107927908,
+      "final_same_window": 0.5342999626622364,
+      "injection_difference": 0.3599600115829574,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.19150439377055586,
+      "prior_four_weeks_std": 0.07482115523096025,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_005",
+      "event_id": "case_005_event_01",
+      "mechanism": "conversion",
+      "scope": {
+        "browser": "Chrome"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "conversion_rate",
+      "clean_same_window": 0.3351409978308026,
+      "final_same_window": 0.16268980477223427,
+      "injection_difference": -0.17245119305856832,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.34278341056765804,
+      "prior_four_weeks_std": 0.01494749638962899,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_005",
+      "event_id": "case_005_event_02",
+      "mechanism": "return",
+      "scope": {
+        "category": "Swim"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "return_rate",
+      "clean_same_window": 0.033652078969282906,
+      "final_same_window": 0.31955592620277273,
+      "injection_difference": 0.2859038472334898,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.14810540358843272,
+      "prior_four_weeks_std": 0.05507625600989756,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_012",
+      "event_id": "case_012_event_01",
+      "mechanism": "traffic",
+      "scope": {
+        "session_channel": "Email"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "sessions",
+      "clean_same_window": 876.0,
+      "final_same_window": 564.0,
+      "injection_difference": -312.0,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 826.25,
+      "prior_four_weeks_std": 12.43734296383275,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_012",
+      "event_id": "case_012_event_02",
+      "mechanism": "return",
+      "scope": {
+        "category": "Intimates"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "return_rate",
+      "clean_same_window": 0.10263951117465377,
+      "final_same_window": 0.21286611920903173,
+      "injection_difference": 0.11022660803437796,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.05855145164228261,
+      "prior_four_weeks_std": 0.04153822831904671,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_018",
+      "event_id": "case_018_event_01",
+      "mechanism": "cancel",
+      "scope": {
+        "category": "Intimates"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "cancel_rate",
+      "clean_same_window": 0.25780419445215996,
+      "final_same_window": 0.40933865627780347,
+      "injection_difference": 0.1515344618256435,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.1747624564744346,
+      "prior_four_weeks_std": 0.02556170555274415,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_018",
+      "event_id": "case_018_event_02",
+      "mechanism": "traffic",
+      "scope": {
+        "session_channel": "Email"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "sessions",
+      "clean_same_window": 883.0,
+      "final_same_window": 518.0,
+      "injection_difference": -365.0,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 869.75,
+      "prior_four_weeks_std": 45.433330276351086,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_004",
+      "event_id": "case_004_event_01",
+      "mechanism": "mix",
+      "scope": {
+        "category": "Intimates"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "category_gross_gmv_share",
+      "clean_same_window": 0.03889709969170712,
+      "final_same_window": 0.10454463455315074,
+      "injection_difference": 0.06564753486144362,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.04254334449773066,
+      "prior_four_weeks_std": 0.004152091296233164,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_019",
+      "event_id": "case_019_event_01",
+      "mechanism": "mix",
+      "scope": {
+        "category": "Intimates"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "category_gross_gmv_share",
+      "clean_same_window": 0.03917695605497267,
+      "final_same_window": 0.06330636823717091,
+      "injection_difference": 0.02412941218219824,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.05394973171894311,
+      "prior_four_weeks_std": 0.02992720148923668,
+      "exploratory_two_std_signal": false,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "mild_004",
+      "event_id": "mild_004_event_01",
+      "mechanism": "conversion",
+      "scope": {
+        "browser": "Chrome"
+      },
+      "impact_design": "mild",
+      "diagnostic_metric": "conversion_rate",
+      "clean_same_window": 0.40751173708920185,
+      "final_same_window": 0.39248826291079814,
+      "injection_difference": -0.015023474178403717,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.3934237430137816,
+      "prior_four_weeks_std": 0.015055448310845492,
+      "exploratory_two_std_signal": false,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "mild_003",
+      "event_id": "mild_003_event_01",
+      "mechanism": "traffic",
+      "scope": {
+        "session_channel": "Email"
+      },
+      "impact_design": "mild",
+      "diagnostic_metric": "sessions",
+      "clean_same_window": 903.0,
+      "final_same_window": 881.0,
+      "injection_difference": -22.0,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 924.0,
+      "prior_four_weeks_std": 16.47725705328408,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_014",
+      "event_id": "case_014_event_01",
+      "mechanism": "traffic",
+      "scope": {
+        "session_channel": "YouTube"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "sessions",
+      "clean_same_window": 225.0,
+      "final_same_window": 103.0,
+      "injection_difference": -122.0,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 197.75,
+      "prior_four_weeks_std": 4.656984002549289,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_014",
+      "event_id": "case_014_event_02",
+      "mechanism": "conversion",
+      "scope": {
+        "browser": "Safari"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "conversion_rate",
+      "clean_same_window": 0.4008810572687225,
+      "final_same_window": 0.15813953488372093,
+      "injection_difference": -0.24274152238500155,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.3983234525885183,
+      "prior_four_weeks_std": 0.007853638353634496,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_013",
+      "event_id": "case_013_event_01",
+      "mechanism": "traffic",
+      "scope": {
+        "session_channel": "Adwords"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "sessions",
+      "clean_same_window": 639.0,
+      "final_same_window": 359.0,
+      "injection_difference": -280.0,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 604.0,
+      "prior_four_weeks_std": 17.161002301730512,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "mild_006",
+      "event_id": "mild_006_event_01",
+      "mechanism": "conversion",
+      "scope": {
+        "browser": "Chrome"
+      },
+      "impact_design": "mild",
+      "diagnostic_metric": "conversion_rate",
+      "clean_same_window": 0.4202077431539188,
+      "final_same_window": 0.4098205854579792,
+      "injection_difference": -0.010387157695939564,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.41194719865323554,
+      "prior_four_weeks_std": 0.014138055855619997,
+      "exploratory_two_std_signal": false,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_009",
+      "event_id": "case_009_event_01",
+      "mechanism": "conversion",
+      "scope": {
+        "browser": "Safari"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "conversion_rate",
+      "clean_same_window": 0.44772727272727275,
+      "final_same_window": 0.29545454545454547,
+      "injection_difference": -0.15227272727272728,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.41738468708727167,
+      "prior_four_weeks_std": 0.012691952283795254,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_017",
+      "event_id": "case_017_event_01",
+      "mechanism": "fulfillment",
+      "scope": {
+        "distribution_center": "Memphis TN"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "mean_shipping_hours",
+      "clean_same_window": 35.92739463601532,
+      "final_same_window": 62.47911877394636,
+      "injection_difference": 26.55172413793104,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 35.10763152764226,
+      "prior_four_weeks_std": 1.3123312454560871,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_006",
+      "event_id": "case_006_event_01",
+      "mechanism": "session_loss",
+      "scope": {
+        "browser": "Firefox"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "sessions",
+      "clean_same_window": 435.0,
+      "final_same_window": 232.0,
+      "injection_difference": -203.0,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 459.5,
+      "prior_four_weeks_std": 16.27114009527298,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "mild_001",
+      "event_id": "mild_001_event_01",
+      "mechanism": "traffic",
+      "scope": {
+        "session_channel": "Email"
+      },
+      "impact_design": "mild",
+      "diagnostic_metric": "sessions",
+      "clean_same_window": 1039.0,
+      "final_same_window": 1008.0,
+      "injection_difference": -31.0,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 984.75,
+      "prior_four_weeks_std": 93.74799997866621,
+      "exploratory_two_std_signal": false,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_008",
+      "event_id": "case_008_event_01",
+      "mechanism": "mix",
+      "scope": {
+        "category": "Outerwear & Coats"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "category_gross_gmv_share",
+      "clean_same_window": 0.18215101900881525,
+      "final_same_window": 0.2601630531392927,
+      "injection_difference": 0.07801203413047747,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.10458961225216122,
+      "prior_four_weeks_std": 0.012132861658086334,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_003",
+      "event_id": "case_003_event_01",
+      "mechanism": "purchase_loss",
+      "scope": {
+        "browser": "Firefox"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "conversion_rate",
+      "clean_same_window": 0.5300207039337475,
+      "final_same_window": 0.2795031055900621,
+      "injection_difference": -0.25051759834368537,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.5025301832653066,
+      "prior_four_weeks_std": 0.011132949967070193,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_010",
+      "event_id": "case_010_event_01",
+      "mechanism": "channel_error",
+      "scope": {
+        "session_channel": "Facebook"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "sessions",
+      "clean_same_window": 272.0,
+      "final_same_window": 125.0,
+      "injection_difference": -147.0,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 245.0,
+      "prior_four_weeks_std": 19.45507645834372,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "mild_002",
+      "event_id": "mild_002_event_01",
+      "mechanism": "conversion",
+      "scope": {
+        "browser": "Chrome"
+      },
+      "impact_design": "mild",
+      "diagnostic_metric": "conversion_rate",
+      "clean_same_window": 0.5361972951471758,
+      "final_same_window": 0.5171042163882259,
+      "injection_difference": -0.019093078758949944,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.5162708766907148,
+      "prior_four_weeks_std": 0.017376372861531937,
+      "exploratory_two_std_signal": false,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_015",
+      "event_id": "case_015_event_01",
+      "mechanism": "conversion",
+      "scope": {
+        "browser": "Firefox"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "conversion_rate",
+      "clean_same_window": 0.5119521912350598,
+      "final_same_window": 0.24701195219123506,
+      "injection_difference": -0.2649402390438247,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.5261028896746769,
+      "prior_four_weeks_std": 0.03058634763332222,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "case_001",
+      "event_id": "case_001_event_01",
+      "mechanism": "return",
+      "scope": {
+        "category": "Jeans"
+      },
+      "impact_design": "primary",
+      "diagnostic_metric": "return_rate",
+      "clean_same_window": 0.07318349062259316,
+      "final_same_window": 0.34942507613692814,
+      "injection_difference": 0.276241585514335,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 0.16498696060384993,
+      "prior_four_weeks_std": 0.02009111975865143,
+      "exploratory_two_std_signal": true,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    },
+    {
+      "investigation_id": "mild_005",
+      "event_id": "mild_005_event_01",
+      "mechanism": "traffic",
+      "scope": {
+        "session_channel": "Email"
+      },
+      "impact_design": "mild",
+      "diagnostic_metric": "sessions",
+      "clean_same_window": 1320.0,
+      "final_same_window": 1289.0,
+      "injection_difference": -31.0,
+      "expected_direction_visible": true,
+      "prior_four_weeks_mean": 1296.75,
+      "prior_four_weeks_std": 55.65238090144931,
+      "exploratory_two_std_signal": false,
+      "warning": "Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test."
+    }
+  ],
+  "aggregate_truth_consistent_windows": [
+    "case_020",
+    "case_002",
+    "case_005",
+    "case_012",
+    "case_018",
+    "case_004",
+    "case_011",
+    "case_019",
+    "mild_004",
+    "mild_003",
+    "case_014",
+    "case_013",
+    "mild_006",
+    "case_009",
+    "case_017",
+    "case_006",
+    "mild_001",
+    "case_008",
+    "case_016",
+    "case_003",
+    "case_010",
+    "mild_002",
+    "case_015",
+    "case_001",
+    "case_007",
+    "mild_005"
+  ],
+  "limitations": [
+    "Effect and small-effect categories refer to configured mechanisms, not significance.",
+    "No causal confirmation is possible from a temporal event match alone.",
+    "Scope-mismatched competitors can still share data spillover; evaluate actual slices.",
+    "Later-onset competitors require daily onset checks; this audit does not prove they are excluded.",
+    "No agent has been run. This is a data-readiness audit, not attribution accuracy."
+  ]
+}

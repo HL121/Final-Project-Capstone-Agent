@@ -1,0 +1,2327 @@
+{
+  "analysis_window": {
+    "timezone": "UTC",
+    "recommended_start": "2025-01-01",
+    "end_exclusive": "2026-11-26",
+    "return_maturity_days": 14
+  },
+  "parameter_sources": {
+    "session_channel": {
+      "source": "events.traffic_source",
+      "values": [
+        "Email",
+        "Adwords",
+        "Facebook",
+        "YouTube",
+        "Organic"
+      ]
+    },
+    "acquisition_channel": {
+      "source": "users.traffic_source",
+      "values": [
+        "Search",
+        "Organic",
+        "Facebook",
+        "Email",
+        "Display"
+      ]
+    },
+    "browser": {
+      "source": "events.browser",
+      "values": [
+        "Chrome",
+        "Safari",
+        "Firefox",
+        "IE",
+        "Other"
+      ]
+    },
+    "category": {
+      "source": "products.category",
+      "selection": "Sample non-null values present in the snapshot and analysis window with sufficient support."
+    },
+    "department": {
+      "source": "products.department",
+      "values": [
+        "Men",
+        "Women"
+      ]
+    },
+    "brand": {
+      "source": "products.brand",
+      "selection": "Sample non-null values present in the snapshot and analysis window with sufficient support."
+    },
+    "country": {
+      "source": "users.country",
+      "selection": "Sample non-null values present in the snapshot and analysis window with sufficient support.",
+      "normalization": {
+        "España": "Spain"
+      }
+    },
+    "distribution_center": {
+      "source": "distribution_centers.name",
+      "selection": "Sample non-null values present in the snapshot and analysis window with sufficient support."
+    },
+    "age_group": {
+      "source": "users.age",
+      "values": [
+        "12-17",
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ]
+    },
+    "customer_type": {
+      "source": "derived from first noncancelled order",
+      "values": [
+        "new",
+        "returning"
+      ]
+    }
+  },
+  "instance_contract": {
+    "public_event_schema": "public_event.schema.json",
+    "private_scenario_schema": "scenario.schema.json",
+    "validation_order": [
+      "json_schema",
+      "cross_reference_and_time_checks",
+      "data_eligibility_checks",
+      "post_injection_invariants"
+    ],
+    "runtime_checks": [
+      "template and event types agree",
+      "template parameters use snapshot values and have no unresolved placeholders",
+      "effect mechanism is allowed for its template family",
+      "each effect scope uses only its mechanism allowed_scope",
+      "effect window starts before it ends and ends no later than analysis_end",
+      "as_of does not exceed analysis_end; hide public records with recorded_at after as_of",
+      "public scope reflects only facts known in the record; private scope cannot contradict it",
+      "recovery and rollback reference an earlier related event",
+      "all requested mutations and invariant identifiers resolve through explicit Python allowlists",
+      "actual effects and prior-period changes are computed separately after injection"
+    ]
+  },
+  "mechanism_catalog": {
+    "traffic_volume": {
+      "handler": "traffic_volume",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "session",
+      "allowed_scope": [
+        "session_channel"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "clone"
+            ]
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "events",
+        "orders",
+        "order_items",
+        "inventory_items"
+      ],
+      "operation_contract": {
+        "eligible": "sessions starting within effect_window and matching target_scope",
+        "operation": "remove or clone selected sessions; reconcile associated transactions and sibling order items"
+      },
+      "invariants": [
+        "primary_keys_unique",
+        "foreign_keys_valid",
+        "session_transaction_consistency"
+      ],
+      "target_metrics": [
+        "conversion_rate",
+        "gross_gmv",
+        "paid_gmv",
+        "sessions"
+      ]
+    },
+    "visitor_mix": {
+      "handler": "visitor_mix",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "session",
+      "allowed_scope": [
+        "session_channel"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "visitor_type": {
+            "type": "string",
+            "enum": [
+              "guest",
+              "logged_in"
+            ]
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "clone"
+            ]
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "visitor_type",
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "events",
+        "orders",
+        "order_items",
+        "inventory_items"
+      ],
+      "operation_contract": {
+        "eligible": "sessions matching visitor_type, window and scope",
+        "operation": "remove or clone selected sessions without reclassifying existing user identities"
+      },
+      "invariants": [
+        "primary_keys_unique",
+        "foreign_keys_valid",
+        "session_transaction_consistency"
+      ],
+      "target_metrics": [
+        "conversion_rate",
+        "gross_gmv",
+        "paid_gmv",
+        "sessions"
+      ]
+    },
+    "purchase_completion": {
+      "handler": "purchase_completion",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "purchase_session",
+      "allowed_scope": [
+        "browser"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "fail_purchase"
+            ]
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "events",
+        "orders",
+        "order_items",
+        "inventory_items"
+      ],
+      "operation_contract": {
+        "eligible": "purchase sessions matching window and scope",
+        "operation": "remove selected purchase completion and linked sales; reconcile whole orders and inventory; retain nonpurchase session history"
+      },
+      "invariants": [
+        "foreign_keys_valid",
+        "session_transaction_consistency",
+        "order_item_count_matches"
+      ],
+      "target_metrics": [
+        "conversion_rate",
+        "gross_gmv",
+        "paid_gmv",
+        "sessions"
+      ]
+    },
+    "navigation_mix": {
+      "handler": "navigation_mix",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "session",
+      "allowed_scope": [
+        "browser"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "target_event_type": {
+            "type": "string",
+            "enum": [
+              "home",
+              "department",
+              "product",
+              "cart"
+            ]
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "insert_navigation_event"
+            ]
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "target_event_type",
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "events"
+      ],
+      "operation_contract": {
+        "eligible": "sessions matching window and scope",
+        "operation": "insert valid nonpurchase navigation events; preserve purchase outcome"
+      },
+      "invariants": [
+        "primary_keys_unique",
+        "session_sequence_unique",
+        "uri_matches_event_type"
+      ],
+      "target_metrics": [
+        "conversion_rate",
+        "gross_gmv",
+        "paid_gmv",
+        "sessions"
+      ]
+    },
+    "product_mix": {
+      "handler": "product_mix",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "order_item",
+      "allowed_scope": [
+        "brand",
+        "category",
+        "department"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "target_category": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "target_category"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "order_items",
+        "inventory_items",
+        "events"
+      ],
+      "operation_contract": {
+        "eligible": "items whose order creation time is within window and matches scope; replacement category must differ",
+        "operation": "replace selected products using compatible department and inventory units; synchronize catalog price, cost references and linked product URIs"
+      },
+      "invariants": [
+        "foreign_keys_valid",
+        "product_inventory_consistency",
+        "sale_price_matches_catalog",
+        "department_gender_consistency"
+      ],
+      "target_metrics": [
+        "aov",
+        "gross_gmv",
+        "gross_margin",
+        "items_per_order",
+        "margin_rate",
+        "paid_gmv",
+        "value_per_item"
+      ]
+    },
+    "basket_size": {
+      "handler": "basket_size",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "order",
+      "allowed_scope": [
+        "brand",
+        "category",
+        "department"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "item_count_delta": {
+            "type": "integer",
+            "enum": [
+              -1,
+              1
+            ]
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "item_count_delta"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "orders",
+        "order_items",
+        "inventory_items",
+        "events"
+      ],
+      "operation_contract": {
+        "eligible": "noncancelled orders within window and scope with resulting item count between 1 and 4",
+        "operation": "add or remove one item with associated inventory and purchase-session reconciliation"
+      },
+      "invariants": [
+        "order_item_count_matches",
+        "foreign_keys_valid",
+        "session_transaction_consistency",
+        "inventory_unit_unique"
+      ],
+      "target_metrics": [
+        "aov",
+        "gross_gmv",
+        "gross_margin",
+        "items_per_order",
+        "margin_rate",
+        "paid_gmv",
+        "value_per_item"
+      ]
+    },
+    "order_cancellation": {
+      "handler": "order_cancellation",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "order",
+      "allowed_scope": [
+        "category",
+        "country",
+        "distribution_center"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "selection_fraction"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "orders",
+        "order_items"
+      ],
+      "operation_contract": {
+        "eligible": "Processing, Shipped or Complete orders created within window and matching scope",
+        "operation": "set selected whole orders and all items to Cancelled; clear shipped_at, delivered_at and returned_at"
+      },
+      "invariants": [
+        "order_item_status_matches_order",
+        "cancelled_order_has_no_fulfillment_timestamps",
+        "lifecycle_order_valid"
+      ],
+      "target_metrics": [
+        "buyers",
+        "cancel_rate",
+        "net_gmv",
+        "orders",
+        "paid_gmv",
+        "return_rate"
+      ]
+    },
+    "order_return": {
+      "handler": "order_return",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "order",
+      "allowed_scope": [
+        "brand",
+        "category",
+        "distribution_center"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "return_delay_days": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "delivery_observation_tail_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 12,
+            "default": 0
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "return_delay_days"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "orders",
+        "order_items"
+      ],
+      "operation_contract": {
+        "eligible": "Complete orders created in the effect window, with delivered_at before window.end + delivery_observation_tail_days; injected return must be observable by as_of.",
+        "operation": "set whole orders and all items to Returned; returned_at = delivered_at + return_delay_days; final truth requires mature as_of"
+      },
+      "invariants": [
+        "order_item_status_matches_order",
+        "order_item_timestamps_match_order",
+        "lifecycle_order_valid"
+      ],
+      "target_metrics": [
+        "cancel_rate",
+        "net_gmv",
+        "paid_gmv",
+        "return_rate"
+      ]
+    },
+    "shipping_delay": {
+      "handler": "shipping_delay",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "order",
+      "allowed_scope": [
+        "distribution_center"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "delay_hours": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 168
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "delay_hours"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "orders",
+        "order_items"
+      ],
+      "operation_contract": {
+        "eligible": "orders created within window with shipped_at set and matching scope",
+        "operation": "shift shipped_at, delivered_at and returned_at when present by delay_hours"
+      },
+      "invariants": [
+        "order_item_timestamps_match_order",
+        "lifecycle_order_valid"
+      ],
+      "target_metrics": [
+        "cancel_rate",
+        "net_gmv",
+        "paid_gmv",
+        "return_rate"
+      ]
+    },
+    "delivery_delay": {
+      "handler": "delivery_delay",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "order",
+      "allowed_scope": [
+        "distribution_center"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "delay_hours": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 168
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "delay_hours"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "orders",
+        "order_items"
+      ],
+      "operation_contract": {
+        "eligible": "orders created within window with delivered_at set and matching scope",
+        "operation": "shift delivered_at and returned_at when present by delay_hours"
+      },
+      "invariants": [
+        "order_item_timestamps_match_order",
+        "lifecycle_order_valid"
+      ],
+      "target_metrics": [
+        "cancel_rate",
+        "net_gmv",
+        "paid_gmv",
+        "return_rate"
+      ]
+    },
+    "purchase_event_loss": {
+      "handler": "purchase_event_loss",
+      "implementation_status": "not_implemented",
+      "effect_kind": "collection",
+      "mutation_grain": "event",
+      "allowed_scope": [
+        "browser",
+        "session_channel"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "selection_fraction"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "events"
+      ],
+      "operation_contract": {
+        "eligible": "purchase events timestamped within window and matching scope",
+        "operation": "drop selected observed purchase events only"
+      },
+      "invariants": [
+        "transactions_unchanged",
+        "remaining_primary_keys_unique"
+      ],
+      "target_metrics": [
+        "conversion_rate",
+        "sessions"
+      ]
+    },
+    "session_event_loss": {
+      "handler": "session_event_loss",
+      "implementation_status": "not_implemented",
+      "effect_kind": "collection",
+      "mutation_grain": "session",
+      "allowed_scope": [
+        "browser",
+        "session_channel"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "selection_fraction"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "events"
+      ],
+      "operation_contract": {
+        "eligible": "sessions starting within window and matching scope",
+        "operation": "drop all observed events of selected sessions only"
+      },
+      "invariants": [
+        "transactions_unchanged",
+        "remaining_primary_keys_unique"
+      ],
+      "target_metrics": [
+        "conversion_rate",
+        "sessions"
+      ]
+    },
+    "channel_misclassification": {
+      "handler": "channel_misclassification",
+      "implementation_status": "not_implemented",
+      "effect_kind": "collection",
+      "mutation_grain": "session",
+      "allowed_scope": [
+        "browser",
+        "session_channel"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "target_channel": {
+            "type": "string",
+            "enum": [
+              "Email",
+              "Adwords",
+              "Facebook",
+              "YouTube",
+              "Organic"
+            ]
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "target_channel"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "events"
+      ],
+      "operation_contract": {
+        "eligible": "sessions starting within window with a source different from target_channel",
+        "operation": "rewrite traffic_source on all events of selected sessions"
+      },
+      "invariants": [
+        "transactions_unchanged",
+        "session_attributes_constant",
+        "session_count_unchanged"
+      ],
+      "target_metrics": [
+        "conversion_rate",
+        "sessions"
+      ]
+    },
+    "duplicate_page_events": {
+      "handler": "duplicate_page_events",
+      "implementation_status": "not_implemented",
+      "effect_kind": "collection",
+      "mutation_grain": "event",
+      "allowed_scope": [
+        "browser",
+        "session_channel"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "copies_per_event": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "copies_per_event"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "events"
+      ],
+      "operation_contract": {
+        "eligible": "events timestamped within window and matching scope",
+        "operation": "append copies retaining original id, session_id and sequence_number; duplicates are intentional corruption"
+      },
+      "invariants": [
+        "transactions_unchanged",
+        "distinct_session_ids_unchanged"
+      ],
+      "target_metrics": [
+        "conversion_rate",
+        "sessions"
+      ]
+    },
+    "registration_volume": {
+      "handler": "registration_volume",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "user",
+      "allowed_scope": [
+        "acquisition_channel",
+        "country",
+        "age_group"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "clone"
+            ]
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "users",
+        "events",
+        "orders",
+        "order_items",
+        "inventory_items"
+      ],
+      "operation_contract": {
+        "eligible": "users registered within window and matching scope",
+        "operation": "remove or clone complete user-linked records with valid new identifiers for clones"
+      },
+      "invariants": [
+        "primary_keys_unique",
+        "foreign_keys_valid",
+        "user_history_consistent"
+      ],
+      "target_metrics": [
+        "buyers",
+        "new_users",
+        "orders",
+        "paid_gmv",
+        "repeat_purchase_rate"
+      ]
+    },
+    "repeat_order_activity": {
+      "handler": "repeat_order_activity",
+      "implementation_status": "not_implemented",
+      "effect_kind": "business",
+      "mutation_grain": "order",
+      "allowed_scope": [
+        "acquisition_channel",
+        "country",
+        "age_group"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "clone"
+            ]
+          }
+        },
+        "required": [
+          "selection_fraction",
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "sampling": {
+        "method": "uniform_without_replacement",
+        "count_rule": "floor(eligible_count * selection_fraction)",
+        "empty_eligible_policy": "reject_effect",
+        "fraction_basis": "eligible units after scope and mechanism preconditions, before this effect",
+        "randomness": "scenario_seed_and_effect_index"
+      },
+      "write_tables": [
+        "orders",
+        "order_items",
+        "events",
+        "inventory_items"
+      ],
+      "operation_contract": {
+        "eligible": "orders within window after the users first noncancelled purchase and matching scope",
+        "operation": "remove or clone subsequent whole orders and linked facts; preserve initial purchase"
+      },
+      "invariants": [
+        "first_purchase_preserved",
+        "foreign_keys_valid",
+        "session_transaction_consistency",
+        "order_item_count_matches"
+      ],
+      "target_metrics": [
+        "buyers",
+        "new_users",
+        "orders",
+        "paid_gmv",
+        "repeat_purchase_rate"
+      ]
+    },
+    "category_sales_reweighting": {
+      "handler": "category_sales_reweighting",
+      "implementation_status": "implemented_in_generate_scenarios",
+      "effect_kind": "business",
+      "mutation_grain": "order",
+      "allowed_scope": [
+        "category"
+      ],
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "selection_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "selection_fraction"
+        ],
+        "additionalProperties": false
+      },
+      "operation_contract": {
+        "eligible": "Orders in effect window not containing target category",
+        "operation": "Remove selected whole orders and linked purchase sessions, retaining existing catalog prices. This increases target category share but can change traffic and other categories."
+      },
+      "target_metrics": [
+        "value_per_item",
+        "paid_gmv",
+        "gross_gmv",
+        "margin_rate"
+      ],
+      "invariants": [
+        "order_item_count_matches",
+        "foreign_keys_valid",
+        "session_transaction_consistency"
+      ]
+    }
+  },
+  "event_types": [
+    {
+      "event_type": "channel_operations",
+      "label": "Channel operations",
+      "scope_dimensions": [
+        "session_channel"
+      ],
+      "evidence_fields": [
+        "events.traffic_source",
+        "events.session_id",
+        "events.created_at"
+      ],
+      "candidate_metrics": [
+        "sessions",
+        "conversion_rate",
+        "gross_gmv",
+        "paid_gmv"
+      ],
+      "allowed_mechanisms": [
+        "traffic_volume",
+        "visitor_mix"
+      ],
+      "records": [
+        {
+          "template_id": "channel_operations_01",
+          "name": "Campaign launch",
+          "stage": "launch",
+          "parameters": [
+            "session_channel"
+          ],
+          "public_record_template": {
+            "event_type": "channel_operations",
+            "title": "Launch a new {session_channel} campaign",
+            "description": "Operations launched the scheduled campaign using existing product landing pages.",
+            "source": "campaign_log"
+          }
+        },
+        {
+          "template_id": "channel_operations_02",
+          "name": "Campaign end",
+          "stage": "end",
+          "parameters": [
+            "session_channel"
+          ],
+          "public_record_template": {
+            "event_type": "channel_operations",
+            "title": "End the {session_channel} campaign",
+            "description": "The scheduled campaign ended; no additional campaign traffic is being solicited.",
+            "source": "campaign_log"
+          }
+        },
+        {
+          "template_id": "channel_operations_03",
+          "name": "Campaign pause",
+          "stage": "pause",
+          "parameters": [
+            "session_channel"
+          ],
+          "public_record_template": {
+            "event_type": "channel_operations",
+            "title": "Pause the {session_channel} campaign",
+            "description": "Operations temporarily paused the campaign. A resumption date has not been confirmed.",
+            "source": "campaign_log"
+          }
+        },
+        {
+          "template_id": "channel_operations_04",
+          "name": "Campaign resumption",
+          "stage": "recovery",
+          "parameters": [
+            "session_channel"
+          ],
+          "public_record_template": {
+            "event_type": "channel_operations",
+            "title": "Resume the {session_channel} campaign",
+            "description": "The previously paused campaign resumed using the existing landing pages.",
+            "source": "campaign_log"
+          }
+        },
+        {
+          "template_id": "channel_operations_05",
+          "name": "Creative refresh",
+          "stage": "change",
+          "parameters": [
+            "session_channel"
+          ],
+          "public_record_template": {
+            "event_type": "channel_operations",
+            "title": "Refresh {session_channel} campaign creatives",
+            "description": "Campaign copy and product creatives were replaced without changing the channel.",
+            "source": "campaign_log"
+          }
+        },
+        {
+          "template_id": "channel_operations_06",
+          "name": "Configuration review",
+          "stage": "routine",
+          "parameters": [
+            "session_channel"
+          ],
+          "public_record_template": {
+            "event_type": "channel_operations",
+            "title": "Review {session_channel} campaign configuration",
+            "description": "Link and configuration checks were completed without changing the campaign schedule.",
+            "source": "campaign_log"
+          }
+        },
+        {
+          "template_id": "background_01",
+          "name": "Campaign link review",
+          "stage": "routine",
+          "parameters": [
+            "session_channel"
+          ],
+          "public_record_template": {
+            "event_type": "channel_operations",
+            "title": "Review {session_channel} campaign links",
+            "description": "Operations reviewed destination links and tracking configuration for the current campaign.",
+            "source": "campaign_log"
+          }
+        },
+        {
+          "template_id": "background_07",
+          "name": "Creative refresh",
+          "stage": "routine",
+          "parameters": [
+            "session_channel"
+          ],
+          "public_record_template": {
+            "event_type": "channel_operations",
+            "title": "Refresh {session_channel} campaign artwork",
+            "description": "The campaign refreshed decorative artwork while retaining its targeting and delivery schedule.",
+            "source": "campaign_log"
+          }
+        },
+        {
+          "template_id": "background_08",
+          "name": "Copy editing",
+          "stage": "routine",
+          "parameters": [
+            "session_channel"
+          ],
+          "public_record_template": {
+            "event_type": "channel_operations",
+            "title": "Edit {session_channel} campaign copy",
+            "description": "The content team corrected punctuation and wording in the current campaign copy.",
+            "source": "campaign_log"
+          }
+        }
+      ]
+    },
+    {
+      "event_type": "website_release",
+      "label": "Website releases",
+      "scope_dimensions": [
+        "browser"
+      ],
+      "evidence_fields": [
+        "events.browser",
+        "events.event_type",
+        "events.uri",
+        "events.session_id"
+      ],
+      "candidate_metrics": [
+        "conversion_rate",
+        "sessions",
+        "gross_gmv",
+        "paid_gmv"
+      ],
+      "allowed_mechanisms": [
+        "purchase_completion",
+        "navigation_mix"
+      ],
+      "records": [
+        {
+          "template_id": "website_release_01",
+          "name": "Checkout release",
+          "stage": "release",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "website_release",
+            "title": "Release an updated checkout form",
+            "description": "Input validation and submission logic were updated in the website checkout flow.",
+            "source": "deployment_log"
+          }
+        },
+        {
+          "template_id": "website_release_02",
+          "name": "Cart release",
+          "stage": "release",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "website_release",
+            "title": "Release updated cart interactions",
+            "description": "Cart quantity editing and navigation back to product pages were updated.",
+            "source": "deployment_log"
+          }
+        },
+        {
+          "template_id": "website_release_03",
+          "name": "Product page release",
+          "stage": "release",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "website_release",
+            "title": "Update the product detail layout",
+            "description": "Product information layout and the add-to-cart entry point were updated.",
+            "source": "deployment_log"
+          }
+        },
+        {
+          "template_id": "website_release_04",
+          "name": "Navigation release",
+          "stage": "release",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "website_release",
+            "title": "Update category navigation",
+            "description": "Navigation from the home page to department and product pages was updated.",
+            "source": "deployment_log"
+          }
+        },
+        {
+          "template_id": "website_release_05",
+          "name": "Style maintenance",
+          "stage": "routine",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "website_release",
+            "title": "Release page style maintenance",
+            "description": "Fonts and spacing were adjusted without deliberately changing prices or order processing rules.",
+            "source": "deployment_log"
+          }
+        },
+        {
+          "template_id": "website_release_06",
+          "name": "Checkout rollback",
+          "stage": "rollback",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "website_release",
+            "title": "Roll back the checkout form",
+            "description": "The previous checkout form logic was restored. Follow-up observation is pending.",
+            "source": "deployment_log"
+          }
+        },
+        {
+          "template_id": "background_03",
+          "name": "Typography refresh",
+          "stage": "routine",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "website_release",
+            "title": "Refresh storefront typography",
+            "description": "The release adjusted font sizes and spacing in informational page sections.",
+            "source": "deployment_log"
+          }
+        },
+        {
+          "template_id": "background_04",
+          "name": "Image presentation",
+          "stage": "routine",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "website_release",
+            "title": "Update product image presentation",
+            "description": "The release adjusted image framing and caption alignment in the product gallery.",
+            "source": "deployment_log"
+          }
+        }
+      ]
+    },
+    {
+      "event_type": "browser_incident",
+      "label": "Browser compatibility incidents",
+      "scope_dimensions": [
+        "browser"
+      ],
+      "evidence_fields": [
+        "events.browser",
+        "events.event_type",
+        "events.uri",
+        "events.session_id"
+      ],
+      "candidate_metrics": [
+        "conversion_rate",
+        "gross_gmv",
+        "paid_gmv"
+      ],
+      "allowed_mechanisms": [
+        "purchase_completion"
+      ],
+      "records": [
+        {
+          "template_id": "browser_incident_01",
+          "name": "Submission report",
+          "stage": "observation",
+          "parameters": [
+            "browser"
+          ],
+          "public_record_template": {
+            "event_type": "browser_incident",
+            "title": "Report checkout submission issues in {browser}",
+            "description": "Support received reports that checkout did not continue after submission in {browser}. Investigation is pending.",
+            "source": "support_ticket"
+          }
+        },
+        {
+          "template_id": "browser_incident_02",
+          "name": "Cart interaction report",
+          "stage": "observation",
+          "parameters": [
+            "browser"
+          ],
+          "public_record_template": {
+            "event_type": "browser_incident",
+            "title": "Report cart interaction issues in {browser}",
+            "description": "Users reported unexpected cart displays after quantity changes in {browser}. The affected scope is unconfirmed.",
+            "source": "support_ticket"
+          }
+        },
+        {
+          "template_id": "browser_incident_03",
+          "name": "Product page report",
+          "stage": "observation",
+          "parameters": [
+            "browser"
+          ],
+          "public_record_template": {
+            "event_type": "browser_incident",
+            "title": "Report product page issues in {browser}",
+            "description": "Support received reports that product details did not display correctly in {browser}.",
+            "source": "support_ticket"
+          }
+        },
+        {
+          "template_id": "browser_incident_04",
+          "name": "Compatibility investigation",
+          "stage": "investigation",
+          "parameters": [
+            "browser"
+          ],
+          "public_record_template": {
+            "event_type": "browser_incident",
+            "title": "Investigate {browser} compatibility",
+            "description": "Engineering started reproducing reported {browser} issues. No cause has been confirmed.",
+            "source": "support_ticket"
+          }
+        },
+        {
+          "template_id": "browser_incident_05",
+          "name": "Compatibility fix",
+          "stage": "recovery",
+          "parameters": [
+            "browser"
+          ],
+          "public_record_template": {
+            "event_type": "browser_incident",
+            "title": "Deploy a {browser} compatibility fix",
+            "description": "A browser interaction fix was deployed. Its effectiveness remains under observation.",
+            "source": "support_ticket"
+          }
+        },
+        {
+          "template_id": "browser_incident_06",
+          "name": "Compatibility review",
+          "stage": "routine",
+          "parameters": [
+            "browser"
+          ],
+          "public_record_template": {
+            "event_type": "browser_incident",
+            "title": "Complete a routine {browser} compatibility review",
+            "description": "The scheduled compatibility review was completed without deploying a functional change.",
+            "source": "support_ticket"
+          }
+        },
+        {
+          "template_id": "background_02",
+          "name": "Browser review",
+          "stage": "routine",
+          "parameters": [
+            "browser"
+          ],
+          "public_record_template": {
+            "event_type": "browser_incident",
+            "title": "Complete a {browser} compatibility review",
+            "description": "Engineering completed a scheduled browser review and documented the results.",
+            "source": "support_ticket"
+          }
+        }
+      ]
+    },
+    {
+      "event_type": "merchandising",
+      "label": "Merchandising",
+      "scope_dimensions": [
+        "category",
+        "department",
+        "brand"
+      ],
+      "evidence_fields": [
+        "products.id",
+        "products.category",
+        "products.department",
+        "products.brand",
+        "products.retail_price",
+        "products.cost",
+        "order_items.product_id",
+        "order_items.sale_price",
+        "events.uri"
+      ],
+      "candidate_metrics": [
+        "value_per_item",
+        "items_per_order",
+        "aov",
+        "gross_margin",
+        "margin_rate",
+        "gross_gmv",
+        "paid_gmv"
+      ],
+      "allowed_mechanisms": [
+        "product_mix",
+        "basket_size",
+        "category_sales_reweighting"
+      ],
+      "records": [
+        {
+          "template_id": "merchandising_01",
+          "name": "Category promotion",
+          "stage": "change",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "merchandising",
+            "title": "Increase {category} recommendation placements",
+            "description": "Home-page recommendations now feature more {category} products at their existing prices.",
+            "source": "merchandising_log"
+          }
+        },
+        {
+          "template_id": "merchandising_02",
+          "name": "Category reduction",
+          "stage": "change",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "merchandising",
+            "title": "Reduce {category} recommendation placements",
+            "description": "Home-page placements for {category} were reduced without changing product prices.",
+            "source": "merchandising_log"
+          }
+        },
+        {
+          "template_id": "merchandising_03",
+          "name": "Department layout",
+          "stage": "change",
+          "parameters": [
+            "department"
+          ],
+          "public_record_template": {
+            "event_type": "merchandising",
+            "title": "Reorder the {department} storefront",
+            "description": "Product display order in the {department} storefront was updated using the existing catalog.",
+            "source": "merchandising_log"
+          }
+        },
+        {
+          "template_id": "merchandising_04",
+          "name": "Brand feature",
+          "stage": "launch",
+          "parameters": [
+            "brand"
+          ],
+          "public_record_template": {
+            "event_type": "merchandising",
+            "title": "Feature {brand} products",
+            "description": "The campaign page added {brand} product placements without a price discount.",
+            "source": "merchandising_log"
+          }
+        },
+        {
+          "template_id": "merchandising_05",
+          "name": "Outfit recommendations",
+          "stage": "release",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "merchandising",
+            "title": "Launch {category} outfit recommendations",
+            "description": "Related product pages now suggest existing complementary products without coupons or discounts.",
+            "source": "merchandising_log"
+          }
+        },
+        {
+          "template_id": "merchandising_06",
+          "name": "Placement restoration",
+          "stage": "recovery",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "merchandising",
+            "title": "Restore standard {category} placements",
+            "description": "The special placement period ended and the standard recommendation arrangement was restored.",
+            "source": "merchandising_log"
+          }
+        },
+        {
+          "template_id": "background_09",
+          "name": "Display arrangement",
+          "stage": "routine",
+          "parameters": [
+            "department"
+          ],
+          "public_record_template": {
+            "event_type": "merchandising",
+            "title": "Maintain {department} product display cards",
+            "description": "The merchandising team adjusted ordering among otherwise equivalent product cards within existing placements.",
+            "source": "merchandising_log"
+          }
+        },
+        {
+          "template_id": "background_10",
+          "name": "Category captions",
+          "stage": "routine",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "merchandising",
+            "title": "Refresh {category} display captions",
+            "description": "The merchandising team updated category captions and visual alignment in existing placements.",
+            "source": "merchandising_log"
+          }
+        }
+      ]
+    },
+    {
+      "event_type": "order_operations",
+      "label": "Order operations",
+      "scope_dimensions": [
+        "category",
+        "country"
+      ],
+      "evidence_fields": [
+        "orders.order_id",
+        "orders.status",
+        "orders.created_at",
+        "orders.num_of_item",
+        "order_items.order_id",
+        "order_items.status",
+        "products.category",
+        "users.country"
+      ],
+      "candidate_metrics": [
+        "cancel_rate",
+        "paid_gmv",
+        "net_gmv",
+        "orders",
+        "buyers"
+      ],
+      "allowed_mechanisms": [
+        "order_cancellation"
+      ],
+      "records": [
+        {
+          "template_id": "order_operations_01",
+          "name": "Manual review",
+          "stage": "change",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "order_operations",
+            "title": "Add review for orders containing {category}",
+            "description": "Orders containing {category} products entered an additional manual review step. Processing remains at whole-order grain.",
+            "source": "order_operations_log"
+          }
+        },
+        {
+          "template_id": "order_operations_02",
+          "name": "Regional workflow",
+          "stage": "change",
+          "parameters": [
+            "country"
+          ],
+          "public_record_template": {
+            "event_type": "order_operations",
+            "title": "Update order processing for {country}",
+            "description": "The order processing workflow for customers in {country} was adjusted without changing product prices.",
+            "source": "order_operations_log"
+          }
+        },
+        {
+          "template_id": "order_operations_03",
+          "name": "Cancellation request",
+          "stage": "observation",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "order_operations",
+            "title": "Receive cancellation requests involving {category}",
+            "description": "Support received cancellation requests for orders containing {category}. Final outcomes remain subject to order records.",
+            "source": "order_operations_log"
+          }
+        },
+        {
+          "template_id": "order_operations_04",
+          "name": "Review backlog",
+          "stage": "observation",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "order_operations",
+            "title": "Report delayed order reviews",
+            "description": "Operations reported delayed manual reviews. Subsequent cancellations have not been confirmed.",
+            "source": "order_operations_log"
+          }
+        },
+        {
+          "template_id": "order_operations_05",
+          "name": "Workflow recovery",
+          "stage": "recovery",
+          "parameters": [
+            "country"
+          ],
+          "public_record_template": {
+            "event_type": "order_operations",
+            "title": "Restore standard order processing for {country}",
+            "description": "The previously adjusted order workflow for {country} returned to standard operation.",
+            "source": "order_operations_log"
+          }
+        },
+        {
+          "template_id": "order_operations_06",
+          "name": "Status review",
+          "stage": "routine",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "order_operations",
+            "title": "Complete a routine order status review",
+            "description": "Operations reconciled order statuses. This record does not establish payment failure or fraud findings.",
+            "source": "order_operations_log"
+          }
+        }
+      ]
+    },
+    {
+      "event_type": "product_quality",
+      "label": "Product quality and returns",
+      "scope_dimensions": [
+        "category",
+        "brand"
+      ],
+      "evidence_fields": [
+        "products.id",
+        "products.category",
+        "products.brand",
+        "orders.status",
+        "orders.returned_at",
+        "orders.delivered_at",
+        "order_items.status",
+        "order_items.returned_at"
+      ],
+      "candidate_metrics": [
+        "return_rate",
+        "net_gmv"
+      ],
+      "allowed_mechanisms": [
+        "order_return"
+      ],
+      "records": [
+        {
+          "template_id": "product_quality_01",
+          "name": "Sizing feedback",
+          "stage": "observation",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "product_quality",
+            "title": "Receive sizing feedback for {category}",
+            "description": "Support received reports that {category} sizing differed from expectations and is collecting related orders.",
+            "source": "customer_service_log"
+          }
+        },
+        {
+          "template_id": "product_quality_02",
+          "name": "Quality feedback",
+          "stage": "observation",
+          "parameters": [
+            "brand"
+          ],
+          "public_record_template": {
+            "event_type": "product_quality",
+            "title": "Receive quality feedback for {brand}",
+            "description": "Product quality feedback was received for {brand}. Scope and final resolution remain unconfirmed.",
+            "source": "customer_service_log"
+          }
+        },
+        {
+          "template_id": "product_quality_03",
+          "name": "Return request",
+          "stage": "observation",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "product_quality",
+            "title": "Receive return requests involving {category}",
+            "description": "Support received return requests involving {category}. Completion must be checked against order status and return timestamps.",
+            "source": "customer_service_log"
+          }
+        },
+        {
+          "template_id": "product_quality_04",
+          "name": "Description update",
+          "stage": "change",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "product_quality",
+            "title": "Update {category} product guidance",
+            "description": "The product team added sizing and usage guidance for {category} without changing prices.",
+            "source": "customer_service_log"
+          }
+        },
+        {
+          "template_id": "product_quality_05",
+          "name": "Quality process update",
+          "stage": "recovery",
+          "parameters": [
+            "brand"
+          ],
+          "public_record_template": {
+            "event_type": "product_quality",
+            "title": "Update inspection procedures for {brand}",
+            "description": "Product inspection procedures were adjusted after earlier feedback. Results remain under observation.",
+            "source": "customer_service_log"
+          }
+        },
+        {
+          "template_id": "product_quality_06",
+          "name": "Routine follow-up",
+          "stage": "routine",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "product_quality",
+            "title": "Complete routine {category} service follow-up",
+            "description": "The scheduled service follow-up was completed without confirming a new quality issue.",
+            "source": "customer_service_log"
+          }
+        },
+        {
+          "template_id": "background_05",
+          "name": "Sizing guidance",
+          "stage": "routine",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "product_quality",
+            "title": "Clarify {category} sizing guidance",
+            "description": "The content team clarified sizing terminology for existing product descriptions.",
+            "source": "customer_service_log"
+          }
+        },
+        {
+          "template_id": "background_06",
+          "name": "Care instructions",
+          "stage": "routine",
+          "parameters": [
+            "category"
+          ],
+          "public_record_template": {
+            "event_type": "product_quality",
+            "title": "Refresh {category} care instructions",
+            "description": "The content team corrected formatting and wording in product care instructions.",
+            "source": "customer_service_log"
+          }
+        }
+      ]
+    },
+    {
+      "event_type": "fulfillment",
+      "label": "Warehouse fulfillment",
+      "scope_dimensions": [
+        "distribution_center"
+      ],
+      "evidence_fields": [
+        "distribution_centers.name",
+        "products.distribution_center_id",
+        "order_items.product_id",
+        "orders.created_at",
+        "orders.shipped_at",
+        "orders.delivered_at",
+        "orders.returned_at",
+        "orders.status"
+      ],
+      "candidate_metrics": [
+        "cancel_rate",
+        "return_rate",
+        "paid_gmv",
+        "net_gmv"
+      ],
+      "allowed_mechanisms": [
+        "shipping_delay",
+        "delivery_delay",
+        "order_cancellation",
+        "order_return"
+      ],
+      "records": [
+        {
+          "template_id": "fulfillment_01",
+          "name": "Warehouse schedule",
+          "stage": "change",
+          "parameters": [
+            "distribution_center"
+          ],
+          "public_record_template": {
+            "event_type": "fulfillment",
+            "title": "Adjust operations at {distribution_center}",
+            "description": "The warehouse temporarily adjusted operations. Some pending orders may ship later.",
+            "source": "warehouse_log"
+          }
+        },
+        {
+          "template_id": "fulfillment_02",
+          "name": "Shipping report",
+          "stage": "observation",
+          "parameters": [
+            "distribution_center"
+          ],
+          "public_record_template": {
+            "event_type": "fulfillment",
+            "title": "Receive shipping wait reports for {distribution_center}",
+            "description": "Operations received shipping wait reports involving products assigned to this warehouse and is checking order timestamps.",
+            "source": "warehouse_log"
+          }
+        },
+        {
+          "template_id": "fulfillment_03",
+          "name": "Delivery report",
+          "stage": "observation",
+          "parameters": [
+            "distribution_center"
+          ],
+          "public_record_template": {
+            "event_type": "fulfillment",
+            "title": "Receive delivery wait reports for {distribution_center}",
+            "description": "Support received delivery wait reports involving this warehouse. A carrier-specific cause has not been established.",
+            "source": "warehouse_log"
+          }
+        },
+        {
+          "template_id": "fulfillment_04",
+          "name": "Backlog processing",
+          "stage": "change",
+          "parameters": [
+            "distribution_center"
+          ],
+          "public_record_template": {
+            "event_type": "fulfillment",
+            "title": "Start backlog processing at {distribution_center}",
+            "description": "The warehouse allocated additional work to pending shipments. Completion remains subject to order records.",
+            "source": "warehouse_log"
+          }
+        },
+        {
+          "template_id": "fulfillment_05",
+          "name": "Warehouse recovery",
+          "stage": "recovery",
+          "parameters": [
+            "distribution_center"
+          ],
+          "public_record_template": {
+            "event_type": "fulfillment",
+            "title": "Resume standard operations at {distribution_center}",
+            "description": "Standard operations resumed while previously pending orders remain under follow-up.",
+            "source": "warehouse_log"
+          }
+        },
+        {
+          "template_id": "fulfillment_06",
+          "name": "Routine inspection",
+          "stage": "routine",
+          "parameters": [
+            "distribution_center"
+          ],
+          "public_record_template": {
+            "event_type": "fulfillment",
+            "title": "Inspect routine operations at {distribution_center}",
+            "description": "Routine checks were completed without changing product-to-warehouse assignments.",
+            "source": "warehouse_log"
+          }
+        },
+        {
+          "template_id": "background_11",
+          "name": "Procedure documentation",
+          "stage": "routine",
+          "parameters": [
+            "distribution_center"
+          ],
+          "public_record_template": {
+            "event_type": "fulfillment",
+            "title": "Update {distribution_center} procedure notes",
+            "description": "The warehouse updated handling instructions and staff documentation for its established workflow.",
+            "source": "warehouse_log"
+          }
+        },
+        {
+          "template_id": "background_12",
+          "name": "Routine inspection",
+          "stage": "routine",
+          "parameters": [
+            "distribution_center"
+          ],
+          "public_record_template": {
+            "event_type": "fulfillment",
+            "title": "Inspect {distribution_center} work areas",
+            "description": "The warehouse completed scheduled work-area checks and filed the inspection record.",
+            "source": "warehouse_log"
+          }
+        }
+      ]
+    },
+    {
+      "event_type": "instrumentation",
+      "label": "Instrumentation and collection",
+      "scope_dimensions": [
+        "browser",
+        "session_channel"
+      ],
+      "evidence_fields": [
+        "events.id",
+        "events.session_id",
+        "events.event_type",
+        "events.sequence_number",
+        "events.created_at",
+        "events.browser",
+        "events.traffic_source",
+        "orders.order_id",
+        "order_items.id"
+      ],
+      "candidate_metrics": [
+        "sessions",
+        "conversion_rate"
+      ],
+      "allowed_mechanisms": [
+        "purchase_event_loss",
+        "session_event_loss",
+        "channel_misclassification",
+        "duplicate_page_events"
+      ],
+      "records": [
+        {
+          "template_id": "instrumentation_01",
+          "name": "Purchase tracking release",
+          "stage": "release",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "instrumentation",
+            "title": "Update purchase event tracking",
+            "description": "Purchase event reporting configuration was updated without changing transaction creation or order status logic.",
+            "source": "data_pipeline_log"
+          }
+        },
+        {
+          "template_id": "instrumentation_02",
+          "name": "Purchase collection report",
+          "stage": "observation",
+          "parameters": [
+            "browser"
+          ],
+          "public_record_template": {
+            "event_type": "instrumentation",
+            "title": "Report purchase collection issues in {browser}",
+            "description": "The data team observed possible missing purchase reports in {browser} and is reconciling against transactions.",
+            "source": "data_pipeline_log"
+          }
+        },
+        {
+          "template_id": "instrumentation_03",
+          "name": "Session collection report",
+          "stage": "observation",
+          "parameters": [
+            "browser"
+          ],
+          "public_record_template": {
+            "event_type": "instrumentation",
+            "title": "Report session collection issues in {browser}",
+            "description": "Some page events in {browser} may not have been reported completely. Session coverage is under review.",
+            "source": "data_pipeline_log"
+          }
+        },
+        {
+          "template_id": "instrumentation_04",
+          "name": "Channel parsing update",
+          "stage": "change",
+          "parameters": [
+            "session_channel"
+          ],
+          "public_record_template": {
+            "event_type": "instrumentation",
+            "title": "Update {session_channel} source parsing",
+            "description": "Session source parsing was updated. Historical user acquisition sources are not directly changed by this configuration.",
+            "source": "data_pipeline_log"
+          }
+        },
+        {
+          "template_id": "instrumentation_05",
+          "name": "Duplicate event report",
+          "stage": "observation",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "instrumentation",
+            "title": "Report possible duplicate page events",
+            "description": "Possible duplicate page reports were observed. Event identifiers and within-session sequences are being checked.",
+            "source": "data_pipeline_log"
+          }
+        },
+        {
+          "template_id": "instrumentation_06",
+          "name": "Collection fix",
+          "stage": "recovery",
+          "parameters": [
+            "browser"
+          ],
+          "public_record_template": {
+            "event_type": "instrumentation",
+            "title": "Repair {browser} collection configuration",
+            "description": "The collection configuration was repaired without claiming that all historical missing logs were backfilled.",
+            "source": "data_pipeline_log"
+          }
+        },
+        {
+          "template_id": "instrumentation_07",
+          "name": "Routine collection review",
+          "stage": "routine",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "instrumentation",
+            "title": "Complete a routine collection review",
+            "description": "The collection pipeline was checked without changing event reporting configuration.",
+            "source": "data_pipeline_log"
+          }
+        }
+      ]
+    },
+    {
+      "event_type": "customer_operations",
+      "label": "Acquisition and retention operations",
+      "scope_dimensions": [
+        "acquisition_channel",
+        "country",
+        "age_group",
+        "customer_type"
+      ],
+      "evidence_fields": [
+        "users.id",
+        "users.created_at",
+        "users.traffic_source",
+        "users.country",
+        "users.age",
+        "orders.user_id",
+        "orders.created_at",
+        "orders.status"
+      ],
+      "candidate_metrics": [
+        "new_users",
+        "buyers",
+        "repeat_purchase_rate",
+        "orders",
+        "paid_gmv"
+      ],
+      "allowed_mechanisms": [
+        "registration_volume",
+        "repeat_order_activity"
+      ],
+      "records": [
+        {
+          "template_id": "customer_operations_01",
+          "name": "Acquisition launch",
+          "stage": "launch",
+          "parameters": [
+            "acquisition_channel"
+          ],
+          "public_record_template": {
+            "event_type": "customer_operations",
+            "title": "Launch {acquisition_channel} registration outreach",
+            "description": "Registration outreach started in this acquisition channel without assuming immediate purchases by new users.",
+            "source": "customer_operations_log"
+          }
+        },
+        {
+          "template_id": "customer_operations_02",
+          "name": "Acquisition pause",
+          "stage": "pause",
+          "parameters": [
+            "acquisition_channel"
+          ],
+          "public_record_template": {
+            "event_type": "customer_operations",
+            "title": "Pause {acquisition_channel} registration outreach",
+            "description": "The current outreach was paused. Existing users retain their historical acquisition source.",
+            "source": "customer_operations_log"
+          }
+        },
+        {
+          "template_id": "customer_operations_03",
+          "name": "Regional outreach",
+          "stage": "change",
+          "parameters": [
+            "country"
+          ],
+          "public_record_template": {
+            "event_type": "customer_operations",
+            "title": "Update registration outreach for {country}",
+            "description": "Registration guidance for the region was adjusted without changing user identities or historical orders.",
+            "source": "customer_operations_log"
+          }
+        },
+        {
+          "template_id": "customer_operations_04",
+          "name": "Returning buyer outreach",
+          "stage": "launch",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "customer_operations",
+            "title": "Launch returning-buyer product reminders",
+            "description": "Product reminders were sent to customers with previous purchases without coupons or discounts.",
+            "source": "customer_operations_log"
+          }
+        },
+        {
+          "template_id": "customer_operations_05",
+          "name": "Retention campaign end",
+          "stage": "end",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "customer_operations",
+            "title": "End returning-buyer product reminders",
+            "description": "The scheduled reminder campaign ended. Historical purchases remain unchanged.",
+            "source": "customer_operations_log"
+          }
+        },
+        {
+          "template_id": "customer_operations_06",
+          "name": "Registration guidance",
+          "stage": "routine",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "customer_operations",
+            "title": "Update registration instructions",
+            "description": "Registration instructions were revised without adding a discount or registration reward.",
+            "source": "customer_operations_log"
+          }
+        },
+        {
+          "template_id": "customer_operations_07",
+          "name": "Routine customer review",
+          "stage": "routine",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "customer_operations",
+            "title": "Complete routine customer operations follow-up",
+            "description": "Routine follow-up was completed without changing acquisition or retention outreach.",
+            "source": "customer_operations_log"
+          }
+        },
+        {
+          "template_id": "background_13",
+          "name": "Service follow-up",
+          "stage": "routine",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "customer_operations",
+            "title": "Complete scheduled customer follow-up",
+            "description": "Customer operations completed routine service follow-up and archived the responses.",
+            "source": "customer_operations_log"
+          }
+        },
+        {
+          "template_id": "background_14",
+          "name": "Registration guide",
+          "stage": "routine",
+          "parameters": [],
+          "public_record_template": {
+            "event_type": "customer_operations",
+            "title": "Refresh registration help text",
+            "description": "The support team clarified instructions in the registration help page.",
+            "source": "customer_operations_log"
+          }
+        }
+      ]
+    }
+  ],
+  "schema_version": "2.0",
+  "language": "en",
+  "description": "Author-only catalog with nine event families and 70 record templates, including 14 routine background variants. Public records do not reveal private impact labels.",
+  "limitations": [
+    "Session channels are Email, Adwords, Facebook, YouTube and Organic; Search belongs to user acquisition sources.",
+    "Metric formulas and legal grouping dimensions remain governed by metric_registry.json. Mechanism scope filters are not necessarily valid additive metric groupings.",
+    "Category and brand are item-grain attributes, not exact session conversion groupings. Multi-category and multi-warehouse orders can affect additional slices.",
+    "Fulfillment timestamps and statuses are order-level. Warehouse-targeted changes propagate to all items of affected orders.",
+    "Shipping durations, navigation diagnostics and duplicate-event checks require additional queries; they are not registered metrics.",
+    "Product prices and costs remain fixed. Product mix changes must use existing compatible products and inventory. No discount, ad spend, device OS, carrier or stockout ground truth is supported.",
+    "inventory_items.sold_at is unreliable and cannot establish sales or available stock.",
+    "events.cancel means cart abandonment, not order cancellation.",
+    "Missing or duplicated observations deliberately violate collection integrity; preserve transactions and keep the corruption manifest private.",
+    "Public feedback and deployment records are simulated external evidence; temporal overlap alone does not prove a business cause.",
+    "User acquisition and repeat activity require full user history. customer_type is derived from orders; it is not a writable user attribute.",
+    "Mechanism definitions and schemas constrain future code; handlers, invariant checks, generation and injection are not implemented by these files.",
+    "Target metrics are candidates for measurement, not a promise of change or a fixed direction. Compute final ground truth from resulting data.",
+    "Delayed returns must be mature as of the analysis cutoff; otherwise reject a requested mature case or label its result provisional."
+  ],
+  "background_groups": {
+    "routine_checks": [
+      "background_01",
+      "background_02"
+    ],
+    "page_styles": [
+      "background_03",
+      "background_04"
+    ],
+    "product_information": [
+      "background_05",
+      "background_06"
+    ],
+    "campaign_creatives": [
+      "background_07",
+      "background_08"
+    ],
+    "merchandising_maintenance": [
+      "background_09",
+      "background_10"
+    ],
+    "warehouse_maintenance": [
+      "background_11",
+      "background_12"
+    ],
+    "customer_operations": [
+      "background_13",
+      "background_14"
+    ]
+  }
+}

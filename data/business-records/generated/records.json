@@ -1,0 +1,1482 @@
+{
+  "format_version": "4.0",
+  "visibility": "public_evidence",
+  "public_business_events": [
+    {
+      "event_id": "case_020_event_01",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2025-01-20T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-01-20T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_020_event_01"
+    },
+    {
+      "event_id": "background_021",
+      "event_type": "product_quality",
+      "title": "Clarify Intimates sizing guidance",
+      "description": "The content team clarified sizing terminology for existing product descriptions.",
+      "start_at": "2025-01-21T05:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-01-21T05:05:00Z",
+      "scope": {
+        "category": [
+          "Intimates"
+        ]
+      },
+      "source": "customer_service_log",
+      "source_ref": "simulated/background_021"
+    },
+    {
+      "event_id": "case_020_distractor",
+      "event_type": "website_release",
+      "title": "Release updated cart interactions",
+      "description": "Cart quantity editing and navigation back to product pages were updated.",
+      "start_at": "2025-01-23T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-01-23T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_020_distractor"
+    },
+    {
+      "event_id": "background_041",
+      "event_type": "fulfillment",
+      "title": "Update Chicago IL procedure notes",
+      "description": "The warehouse updated handling instructions and staff documentation for its established workflow.",
+      "start_at": "2025-01-23T10:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-01-23T10:05:00Z",
+      "scope": {
+        "distribution_center": [
+          "Chicago IL"
+        ]
+      },
+      "source": "warehouse_log",
+      "source_ref": "simulated/background_041"
+    },
+    {
+      "event_id": "background_001",
+      "event_type": "channel_operations",
+      "title": "Review YouTube campaign links",
+      "description": "Operations reviewed destination links and tracking configuration for the current campaign.",
+      "start_at": "2025-01-24T07:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-01-24T07:05:00Z",
+      "scope": {
+        "session_channel": [
+          "YouTube"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/background_001"
+    },
+    {
+      "event_id": "case_002_distractor",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2025-02-17T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-02-17T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Safari"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_002_distractor"
+    },
+    {
+      "event_id": "case_002_event_01",
+      "event_type": "order_operations",
+      "title": "Add review for orders containing Jeans",
+      "description": "Orders containing Jeans products entered an additional manual review step. Processing remains at whole-order grain.",
+      "start_at": "2025-02-17T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-02-17T00:05:00Z",
+      "scope": {
+        "category": [
+          "Jeans"
+        ]
+      },
+      "source": "order_operations_log",
+      "source_ref": "simulated/case_002_event_01"
+    },
+    {
+      "event_id": "background_022",
+      "event_type": "product_quality",
+      "title": "Refresh Intimates care instructions",
+      "description": "The content team corrected formatting and wording in product care instructions.",
+      "start_at": "2025-02-18T07:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-02-18T07:05:00Z",
+      "scope": {
+        "category": [
+          "Intimates"
+        ]
+      },
+      "source": "customer_service_log",
+      "source_ref": "simulated/background_022"
+    },
+    {
+      "event_id": "background_042",
+      "event_type": "fulfillment",
+      "title": "Inspect Chicago IL work areas",
+      "description": "The warehouse completed scheduled work-area checks and filed the inspection record.",
+      "start_at": "2025-02-18T22:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-02-18T22:05:00Z",
+      "scope": {
+        "distribution_center": [
+          "Chicago IL"
+        ]
+      },
+      "source": "warehouse_log",
+      "source_ref": "simulated/background_042"
+    },
+    {
+      "event_id": "background_002",
+      "event_type": "browser_incident",
+      "title": "Complete a Chrome compatibility review",
+      "description": "Engineering completed a scheduled browser review and documented the results.",
+      "start_at": "2025-02-19T02:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-02-19T02:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "support_ticket",
+      "source_ref": "simulated/background_002"
+    },
+    {
+      "event_id": "case_005_distractor",
+      "event_type": "channel_operations",
+      "title": "Refresh Email campaign creatives",
+      "description": "Campaign copy and product creatives were replaced without changing the channel.",
+      "start_at": "2025-03-10T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-03-10T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Email"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/case_005_distractor"
+    },
+    {
+      "event_id": "case_005_event_01",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2025-03-10T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-03-10T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_005_event_01"
+    },
+    {
+      "event_id": "case_005_event_02",
+      "event_type": "product_quality",
+      "title": "Receive sizing feedback for Swim",
+      "description": "Support received reports that Swim sizing differed from expectations and is collecting related orders.",
+      "start_at": "2025-03-10T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-03-10T00:05:00Z",
+      "scope": {
+        "category": [
+          "Swim"
+        ]
+      },
+      "source": "customer_service_log",
+      "source_ref": "simulated/case_005_event_02"
+    },
+    {
+      "event_id": "background_003",
+      "event_type": "channel_operations",
+      "title": "Review Adwords campaign links",
+      "description": "Operations reviewed destination links and tracking configuration for the current campaign.",
+      "start_at": "2025-03-12T04:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-03-12T04:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Adwords"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/background_003"
+    },
+    {
+      "event_id": "background_043",
+      "event_type": "fulfillment",
+      "title": "Update Los Angeles CA procedure notes",
+      "description": "The warehouse updated handling instructions and staff documentation for its established workflow.",
+      "start_at": "2025-03-13T05:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-03-13T05:05:00Z",
+      "scope": {
+        "distribution_center": [
+          "Los Angeles CA"
+        ]
+      },
+      "source": "warehouse_log",
+      "source_ref": "simulated/background_043"
+    },
+    {
+      "event_id": "background_023",
+      "event_type": "product_quality",
+      "title": "Clarify Intimates sizing guidance",
+      "description": "The content team clarified sizing terminology for existing product descriptions.",
+      "start_at": "2025-03-14T04:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-03-14T04:05:00Z",
+      "scope": {
+        "category": [
+          "Intimates"
+        ]
+      },
+      "source": "customer_service_log",
+      "source_ref": "simulated/background_023"
+    },
+    {
+      "event_id": "case_012_event_01",
+      "event_type": "channel_operations",
+      "title": "Pause the Email campaign",
+      "description": "Operations temporarily paused the campaign. A resumption date has not been confirmed.",
+      "start_at": "2025-04-21T00:00:00Z",
+      "end_at": "2025-04-28T00:00:00Z",
+      "recorded_at": "2025-04-21T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Email"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/case_012_event_01"
+    },
+    {
+      "event_id": "case_012_event_02",
+      "event_type": "product_quality",
+      "title": "Receive sizing feedback for Intimates",
+      "description": "Support received reports that Intimates sizing differed from expectations and is collecting related orders.",
+      "start_at": "2025-04-21T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-04-21T00:05:00Z",
+      "scope": {
+        "category": [
+          "Intimates"
+        ]
+      },
+      "source": "customer_service_log",
+      "source_ref": "simulated/case_012_event_02"
+    },
+    {
+      "event_id": "background_024",
+      "event_type": "product_quality",
+      "title": "Refresh Jeans care instructions",
+      "description": "The content team corrected formatting and wording in product care instructions.",
+      "start_at": "2025-04-23T11:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-04-23T11:05:00Z",
+      "scope": {
+        "category": [
+          "Jeans"
+        ]
+      },
+      "source": "customer_service_log",
+      "source_ref": "simulated/background_024"
+    },
+    {
+      "event_id": "background_004",
+      "event_type": "browser_incident",
+      "title": "Complete a Safari compatibility review",
+      "description": "Engineering completed a scheduled browser review and documented the results.",
+      "start_at": "2025-04-23T20:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-04-23T20:05:00Z",
+      "scope": {
+        "browser": [
+          "Safari"
+        ]
+      },
+      "source": "support_ticket",
+      "source_ref": "simulated/background_004"
+    },
+    {
+      "event_id": "case_012_distractor",
+      "event_type": "website_release",
+      "title": "Release updated cart interactions",
+      "description": "Cart quantity editing and navigation back to product pages were updated.",
+      "start_at": "2025-04-24T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-04-24T00:05:00Z",
+      "scope": {},
+      "source": "deployment_log",
+      "source_ref": "simulated/case_012_distractor"
+    },
+    {
+      "event_id": "background_044",
+      "event_type": "fulfillment",
+      "title": "Inspect Chicago IL work areas",
+      "description": "The warehouse completed scheduled work-area checks and filed the inspection record.",
+      "start_at": "2025-04-25T07:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-04-25T07:05:00Z",
+      "scope": {
+        "distribution_center": [
+          "Chicago IL"
+        ]
+      },
+      "source": "warehouse_log",
+      "source_ref": "simulated/background_044"
+    },
+    {
+      "event_id": "background_025",
+      "event_type": "channel_operations",
+      "title": "Refresh Email campaign artwork",
+      "description": "The campaign refreshed decorative artwork while retaining its targeting and delivery schedule.",
+      "start_at": "2025-06-09T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-06-09T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Email"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/background_025"
+    },
+    {
+      "event_id": "case_018_distractor",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2025-06-09T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-06-09T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Safari"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_018_distractor"
+    },
+    {
+      "event_id": "case_018_event_01",
+      "event_type": "order_operations",
+      "title": "Add review for orders containing Intimates",
+      "description": "Orders containing Intimates products entered an additional manual review step. Processing remains at whole-order grain.",
+      "start_at": "2025-06-09T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-06-09T00:05:00Z",
+      "scope": {
+        "category": [
+          "Intimates"
+        ]
+      },
+      "source": "order_operations_log",
+      "source_ref": "simulated/case_018_event_01"
+    },
+    {
+      "event_id": "case_018_event_02",
+      "event_type": "channel_operations",
+      "title": "Pause the Email campaign",
+      "description": "Operations temporarily paused the campaign. A resumption date has not been confirmed.",
+      "start_at": "2025-06-09T00:00:00Z",
+      "end_at": "2025-06-16T00:00:00Z",
+      "recorded_at": "2025-06-09T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Email"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/case_018_event_02"
+    },
+    {
+      "event_id": "background_045",
+      "event_type": "fulfillment",
+      "title": "Update Chicago IL procedure notes",
+      "description": "The warehouse updated handling instructions and staff documentation for its established workflow.",
+      "start_at": "2025-06-12T20:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-06-12T20:05:00Z",
+      "scope": {
+        "distribution_center": [
+          "Chicago IL"
+        ]
+      },
+      "source": "warehouse_log",
+      "source_ref": "simulated/background_045"
+    },
+    {
+      "event_id": "background_005",
+      "event_type": "channel_operations",
+      "title": "Review YouTube campaign links",
+      "description": "Operations reviewed destination links and tracking configuration for the current campaign.",
+      "start_at": "2025-06-13T18:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-06-13T18:05:00Z",
+      "scope": {
+        "session_channel": [
+          "YouTube"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/background_005"
+    },
+    {
+      "event_id": "case_004_distractor",
+      "event_type": "channel_operations",
+      "title": "Refresh Email campaign creatives",
+      "description": "Campaign copy and product creatives were replaced without changing the channel.",
+      "start_at": "2025-06-16T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-06-16T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Email"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/case_004_distractor"
+    },
+    {
+      "event_id": "case_004_event_01",
+      "event_type": "merchandising",
+      "title": "Increase Intimates recommendation placements",
+      "description": "Home-page recommendations now feature more Intimates products at their existing prices.",
+      "start_at": "2025-06-16T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-06-16T00:05:00Z",
+      "scope": {
+        "category": [
+          "Intimates"
+        ]
+      },
+      "source": "merchandising_log",
+      "source_ref": "simulated/case_004_event_01"
+    },
+    {
+      "event_id": "background_006",
+      "event_type": "browser_incident",
+      "title": "Complete a Chrome compatibility review",
+      "description": "Engineering completed a scheduled browser review and documented the results.",
+      "start_at": "2025-06-16T17:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-06-16T17:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "support_ticket",
+      "source_ref": "simulated/background_006"
+    },
+    {
+      "event_id": "background_046",
+      "event_type": "customer_operations",
+      "title": "Complete scheduled customer follow-up",
+      "description": "Customer operations completed routine service follow-up and archived the responses.",
+      "start_at": "2025-06-17T15:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-06-17T15:05:00Z",
+      "scope": {},
+      "source": "customer_operations_log",
+      "source_ref": "simulated/background_046"
+    },
+    {
+      "event_id": "background_026",
+      "event_type": "channel_operations",
+      "title": "Edit Adwords campaign copy",
+      "description": "The content team corrected punctuation and wording in the current campaign copy.",
+      "start_at": "2025-06-17T19:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-06-17T19:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Adwords"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/background_026"
+    },
+    {
+      "event_id": "background_047",
+      "event_type": "customer_operations",
+      "title": "Refresh registration help text",
+      "description": "The support team clarified instructions in the registration help page.",
+      "start_at": "2025-07-01T05:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-07-01T05:05:00Z",
+      "scope": {},
+      "source": "customer_operations_log",
+      "source_ref": "simulated/background_047"
+    },
+    {
+      "event_id": "background_027",
+      "event_type": "channel_operations",
+      "title": "Refresh Facebook campaign artwork",
+      "description": "The campaign refreshed decorative artwork while retaining its targeting and delivery schedule.",
+      "start_at": "2025-07-01T17:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-07-01T17:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Facebook"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/background_027"
+    },
+    {
+      "event_id": "background_007",
+      "event_type": "channel_operations",
+      "title": "Review Adwords campaign links",
+      "description": "Operations reviewed destination links and tracking configuration for the current campaign.",
+      "start_at": "2025-07-02T21:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-07-02T21:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Adwords"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/background_007"
+    },
+    {
+      "event_id": "case_011_distractor",
+      "event_type": "website_release",
+      "title": "Release updated cart interactions",
+      "description": "Cart quantity editing and navigation back to product pages were updated.",
+      "start_at": "2025-07-03T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-07-03T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_011_distractor"
+    },
+    {
+      "event_id": "case_019_distractor",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2025-07-14T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-07-14T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Safari"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_019_distractor"
+    },
+    {
+      "event_id": "case_019_event_01",
+      "event_type": "merchandising",
+      "title": "Increase Intimates recommendation placements",
+      "description": "Home-page recommendations now feature more Intimates products at their existing prices.",
+      "start_at": "2025-07-14T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-07-14T00:05:00Z",
+      "scope": {
+        "category": [
+          "Intimates"
+        ]
+      },
+      "source": "merchandising_log",
+      "source_ref": "simulated/case_019_event_01"
+    },
+    {
+      "event_id": "background_008",
+      "event_type": "browser_incident",
+      "title": "Complete a Firefox compatibility review",
+      "description": "Engineering completed a scheduled browser review and documented the results.",
+      "start_at": "2025-07-17T01:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-07-17T01:05:00Z",
+      "scope": {
+        "browser": [
+          "Firefox"
+        ]
+      },
+      "source": "support_ticket",
+      "source_ref": "simulated/background_008"
+    },
+    {
+      "event_id": "background_028",
+      "event_type": "channel_operations",
+      "title": "Edit Organic campaign copy",
+      "description": "The content team corrected punctuation and wording in the current campaign copy.",
+      "start_at": "2025-07-17T05:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-07-17T05:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Organic"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/background_028"
+    },
+    {
+      "event_id": "background_048",
+      "event_type": "customer_operations",
+      "title": "Complete scheduled customer follow-up",
+      "description": "Customer operations completed routine service follow-up and archived the responses.",
+      "start_at": "2025-07-18T19:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-07-18T19:05:00Z",
+      "scope": {},
+      "source": "customer_operations_log",
+      "source_ref": "simulated/background_048"
+    },
+    {
+      "event_id": "mild_004_event_01",
+      "event_type": "website_release",
+      "title": "Release updated cart interactions",
+      "description": "Cart quantity editing and navigation back to product pages were updated.",
+      "start_at": "2025-08-25T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-08-25T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/mild_004_event_01"
+    },
+    {
+      "event_id": "mild_003_event_01",
+      "event_type": "channel_operations",
+      "title": "Refresh Email campaign creatives",
+      "description": "Campaign copy and product creatives were replaced without changing the channel.",
+      "start_at": "2025-09-01T00:00:00Z",
+      "end_at": "2025-09-08T00:00:00Z",
+      "recorded_at": "2025-09-01T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Email"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/mild_003_event_01"
+    },
+    {
+      "event_id": "case_014_distractor",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2025-09-22T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-09-22T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Safari"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_014_distractor"
+    },
+    {
+      "event_id": "case_014_event_01",
+      "event_type": "channel_operations",
+      "title": "Pause the YouTube campaign",
+      "description": "Operations temporarily paused the campaign. A resumption date has not been confirmed.",
+      "start_at": "2025-09-22T00:00:00Z",
+      "end_at": "2025-09-29T00:00:00Z",
+      "recorded_at": "2025-09-22T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "YouTube"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/case_014_event_01"
+    },
+    {
+      "event_id": "case_014_event_02",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2025-09-22T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-09-22T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Safari"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_014_event_02"
+    },
+    {
+      "event_id": "background_049",
+      "event_type": "customer_operations",
+      "title": "Refresh registration help text",
+      "description": "The support team clarified instructions in the registration help page.",
+      "start_at": "2025-09-25T21:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-09-25T21:05:00Z",
+      "scope": {},
+      "source": "customer_operations_log",
+      "source_ref": "simulated/background_049"
+    },
+    {
+      "event_id": "background_029",
+      "event_type": "channel_operations",
+      "title": "Refresh YouTube campaign artwork",
+      "description": "The campaign refreshed decorative artwork while retaining its targeting and delivery schedule.",
+      "start_at": "2025-09-26T05:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-09-26T05:05:00Z",
+      "scope": {
+        "session_channel": [
+          "YouTube"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/background_029"
+    },
+    {
+      "event_id": "background_009",
+      "event_type": "website_release",
+      "title": "Refresh storefront typography",
+      "description": "The release adjusted font sizes and spacing in informational page sections.",
+      "start_at": "2025-09-26T18:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-09-26T18:05:00Z",
+      "scope": {},
+      "source": "deployment_log",
+      "source_ref": "simulated/background_009"
+    },
+    {
+      "event_id": "case_013_distractor",
+      "event_type": "channel_operations",
+      "title": "Refresh Adwords campaign creatives",
+      "description": "Campaign copy and product creatives were replaced without changing the channel.",
+      "start_at": "2025-10-27T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-10-27T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Adwords"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/case_013_distractor"
+    },
+    {
+      "event_id": "case_013_event_01",
+      "event_type": "channel_operations",
+      "title": "Pause the Adwords campaign",
+      "description": "Operations temporarily paused the campaign. A resumption date has not been confirmed.",
+      "start_at": "2025-10-27T00:00:00Z",
+      "end_at": "2025-11-03T00:00:00Z",
+      "recorded_at": "2025-10-27T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Adwords"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/case_013_event_01"
+    },
+    {
+      "event_id": "background_010",
+      "event_type": "website_release",
+      "title": "Update product image presentation",
+      "description": "The release adjusted image framing and caption alignment in the product gallery.",
+      "start_at": "2025-10-28T02:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-10-28T02:05:00Z",
+      "scope": {},
+      "source": "deployment_log",
+      "source_ref": "simulated/background_010"
+    },
+    {
+      "event_id": "background_050",
+      "event_type": "customer_operations",
+      "title": "Complete scheduled customer follow-up",
+      "description": "Customer operations completed routine service follow-up and archived the responses.",
+      "start_at": "2025-10-29T17:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-10-29T17:05:00Z",
+      "scope": {},
+      "source": "customer_operations_log",
+      "source_ref": "simulated/background_050"
+    },
+    {
+      "event_id": "background_030",
+      "event_type": "channel_operations",
+      "title": "Edit Facebook campaign copy",
+      "description": "The content team corrected punctuation and wording in the current campaign copy.",
+      "start_at": "2025-10-30T01:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-10-30T01:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Facebook"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/background_030"
+    },
+    {
+      "event_id": "mild_006_event_01",
+      "event_type": "website_release",
+      "title": "Release updated cart interactions",
+      "description": "Cart quantity editing and navigation back to product pages were updated.",
+      "start_at": "2025-12-08T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-12-08T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/mild_006_event_01"
+    },
+    {
+      "event_id": "case_009_distractor",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2025-12-22T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-12-22T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_009_distractor"
+    },
+    {
+      "event_id": "case_009_event_01",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2025-12-22T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-12-22T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Safari"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_009_event_01"
+    },
+    {
+      "event_id": "background_011",
+      "event_type": "website_release",
+      "title": "Refresh storefront typography",
+      "description": "The release adjusted font sizes and spacing in informational page sections.",
+      "start_at": "2025-12-24T07:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-12-24T07:05:00Z",
+      "scope": {},
+      "source": "deployment_log",
+      "source_ref": "simulated/background_011"
+    },
+    {
+      "event_id": "background_051",
+      "event_type": "customer_operations",
+      "title": "Refresh registration help text",
+      "description": "The support team clarified instructions in the registration help page.",
+      "start_at": "2025-12-24T21:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-12-24T21:05:00Z",
+      "scope": {},
+      "source": "customer_operations_log",
+      "source_ref": "simulated/background_051"
+    },
+    {
+      "event_id": "background_031",
+      "event_type": "channel_operations",
+      "title": "Refresh Organic campaign artwork",
+      "description": "The campaign refreshed decorative artwork while retaining its targeting and delivery schedule.",
+      "start_at": "2025-12-25T09:00:00Z",
+      "end_at": null,
+      "recorded_at": "2025-12-25T09:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Organic"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/background_031"
+    },
+    {
+      "event_id": "case_017_distractor",
+      "event_type": "channel_operations",
+      "title": "Refresh Email campaign creatives",
+      "description": "Campaign copy and product creatives were replaced without changing the channel.",
+      "start_at": "2026-02-16T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-02-16T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Email"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/case_017_distractor"
+    },
+    {
+      "event_id": "case_017_event_01",
+      "event_type": "fulfillment",
+      "title": "Adjust operations at Memphis TN",
+      "description": "The warehouse temporarily adjusted operations. Some pending orders may ship later.",
+      "start_at": "2026-02-16T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-02-16T00:05:00Z",
+      "scope": {
+        "distribution_center": [
+          "Memphis TN"
+        ]
+      },
+      "source": "warehouse_log",
+      "source_ref": "simulated/case_017_event_01"
+    },
+    {
+      "event_id": "background_012",
+      "event_type": "website_release",
+      "title": "Update product image presentation",
+      "description": "The release adjusted image framing and caption alignment in the product gallery.",
+      "start_at": "2026-02-18T07:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-02-18T07:05:00Z",
+      "scope": {},
+      "source": "deployment_log",
+      "source_ref": "simulated/background_012"
+    },
+    {
+      "event_id": "background_032",
+      "event_type": "merchandising",
+      "title": "Maintain Men product display cards",
+      "description": "The merchandising team adjusted ordering among otherwise equivalent product cards within existing placements.",
+      "start_at": "2026-02-20T08:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-02-20T08:05:00Z",
+      "scope": {
+        "department": [
+          "Men"
+        ]
+      },
+      "source": "merchandising_log",
+      "source_ref": "simulated/background_032"
+    },
+    {
+      "event_id": "case_006_event_01",
+      "event_type": "instrumentation",
+      "title": "Report session collection issues in Firefox",
+      "description": "Some page events in Firefox may not have been reported completely. Session coverage is under review.",
+      "start_at": "2026-03-03T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-03-03T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Firefox"
+        ]
+      },
+      "source": "data_pipeline_log",
+      "source_ref": "simulated/case_006_event_01"
+    },
+    {
+      "event_id": "case_006_distractor",
+      "event_type": "website_release",
+      "title": "Release updated cart interactions",
+      "description": "Cart quantity editing and navigation back to product pages were updated.",
+      "start_at": "2026-03-05T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-03-05T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Firefox"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_006_distractor"
+    },
+    {
+      "event_id": "background_013",
+      "event_type": "website_release",
+      "title": "Refresh storefront typography",
+      "description": "The release adjusted font sizes and spacing in informational page sections.",
+      "start_at": "2026-03-05T13:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-03-05T13:05:00Z",
+      "scope": {},
+      "source": "deployment_log",
+      "source_ref": "simulated/background_013"
+    },
+    {
+      "event_id": "background_033",
+      "event_type": "merchandising",
+      "title": "Refresh Swim display captions",
+      "description": "The merchandising team updated category captions and visual alignment in existing placements.",
+      "start_at": "2026-03-05T14:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-03-05T14:05:00Z",
+      "scope": {
+        "category": [
+          "Swim"
+        ]
+      },
+      "source": "merchandising_log",
+      "source_ref": "simulated/background_033"
+    },
+    {
+      "event_id": "mild_001_event_01",
+      "event_type": "channel_operations",
+      "title": "Refresh Email campaign creatives",
+      "description": "Campaign copy and product creatives were replaced without changing the channel.",
+      "start_at": "2026-03-30T00:00:00Z",
+      "end_at": "2026-04-06T00:00:00Z",
+      "recorded_at": "2026-03-30T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Email"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/mild_001_event_01"
+    },
+    {
+      "event_id": "case_008_distractor",
+      "event_type": "channel_operations",
+      "title": "Refresh Email campaign creatives",
+      "description": "Campaign copy and product creatives were replaced without changing the channel.",
+      "start_at": "2026-04-13T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-04-13T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Email"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/case_008_distractor"
+    },
+    {
+      "event_id": "background_014",
+      "event_type": "website_release",
+      "title": "Update product image presentation",
+      "description": "The release adjusted image framing and caption alignment in the product gallery.",
+      "start_at": "2026-04-13T12:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-04-13T12:05:00Z",
+      "scope": {},
+      "source": "deployment_log",
+      "source_ref": "simulated/background_014"
+    },
+    {
+      "event_id": "background_034",
+      "event_type": "merchandising",
+      "title": "Maintain Women product display cards",
+      "description": "The merchandising team adjusted ordering among otherwise equivalent product cards within existing placements.",
+      "start_at": "2026-04-16T13:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-04-16T13:05:00Z",
+      "scope": {
+        "department": [
+          "Women"
+        ]
+      },
+      "source": "merchandising_log",
+      "source_ref": "simulated/background_034"
+    },
+    {
+      "event_id": "case_016_distractor",
+      "event_type": "website_release",
+      "title": "Release updated cart interactions",
+      "description": "Cart quantity editing and navigation back to product pages were updated.",
+      "start_at": "2026-05-21T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-05-21T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_016_distractor"
+    },
+    {
+      "event_id": "background_035",
+      "event_type": "merchandising",
+      "title": "Refresh Intimates display captions",
+      "description": "The merchandising team updated category captions and visual alignment in existing placements.",
+      "start_at": "2026-05-22T02:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-05-22T02:05:00Z",
+      "scope": {
+        "category": [
+          "Intimates"
+        ]
+      },
+      "source": "merchandising_log",
+      "source_ref": "simulated/background_035"
+    },
+    {
+      "event_id": "background_015",
+      "event_type": "website_release",
+      "title": "Refresh storefront typography",
+      "description": "The release adjusted font sizes and spacing in informational page sections.",
+      "start_at": "2026-05-22T15:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-05-22T15:05:00Z",
+      "scope": {},
+      "source": "deployment_log",
+      "source_ref": "simulated/background_015"
+    },
+    {
+      "event_id": "case_003_distractor",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2026-06-15T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-06-15T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_003_distractor"
+    },
+    {
+      "event_id": "case_003_event_01",
+      "event_type": "instrumentation",
+      "title": "Update purchase event tracking",
+      "description": "Purchase event reporting configuration was updated without changing transaction creation or order status logic.",
+      "start_at": "2026-06-15T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-06-15T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Firefox"
+        ]
+      },
+      "source": "data_pipeline_log",
+      "source_ref": "simulated/case_003_event_01"
+    },
+    {
+      "event_id": "background_036",
+      "event_type": "merchandising",
+      "title": "Maintain Women product display cards",
+      "description": "The merchandising team adjusted ordering among otherwise equivalent product cards within existing placements.",
+      "start_at": "2026-06-16T20:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-06-16T20:05:00Z",
+      "scope": {
+        "department": [
+          "Women"
+        ]
+      },
+      "source": "merchandising_log",
+      "source_ref": "simulated/background_036"
+    },
+    {
+      "event_id": "background_016",
+      "event_type": "website_release",
+      "title": "Update product image presentation",
+      "description": "The release adjusted image framing and caption alignment in the product gallery.",
+      "start_at": "2026-06-17T20:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-06-17T20:05:00Z",
+      "scope": {},
+      "source": "deployment_log",
+      "source_ref": "simulated/background_016"
+    },
+    {
+      "event_id": "case_010_distractor",
+      "event_type": "channel_operations",
+      "title": "Refresh Facebook campaign creatives",
+      "description": "Campaign copy and product creatives were replaced without changing the channel.",
+      "start_at": "2026-06-22T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-06-22T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Facebook"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/case_010_distractor"
+    },
+    {
+      "event_id": "case_010_event_01",
+      "event_type": "instrumentation",
+      "title": "Update Facebook source parsing",
+      "description": "Session source parsing was updated. Historical user acquisition sources are not directly changed by this configuration.",
+      "start_at": "2026-06-22T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-06-22T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Facebook"
+        ]
+      },
+      "source": "data_pipeline_log",
+      "source_ref": "simulated/case_010_event_01"
+    },
+    {
+      "event_id": "background_017",
+      "event_type": "product_quality",
+      "title": "Clarify Accessories sizing guidance",
+      "description": "The content team clarified sizing terminology for existing product descriptions.",
+      "start_at": "2026-06-23T09:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-06-23T09:05:00Z",
+      "scope": {
+        "category": [
+          "Accessories"
+        ]
+      },
+      "source": "customer_service_log",
+      "source_ref": "simulated/background_017"
+    },
+    {
+      "event_id": "background_037",
+      "event_type": "merchandising",
+      "title": "Refresh Outerwear & Coats display captions",
+      "description": "The merchandising team updated category captions and visual alignment in existing placements.",
+      "start_at": "2026-06-24T14:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-06-24T14:05:00Z",
+      "scope": {
+        "category": [
+          "Outerwear & Coats"
+        ]
+      },
+      "source": "merchandising_log",
+      "source_ref": "simulated/background_037"
+    },
+    {
+      "event_id": "mild_002_event_01",
+      "event_type": "website_release",
+      "title": "Release updated cart interactions",
+      "description": "Cart quantity editing and navigation back to product pages were updated.",
+      "start_at": "2026-07-20T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-07-20T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/mild_002_event_01"
+    },
+    {
+      "event_id": "background_018",
+      "event_type": "product_quality",
+      "title": "Refresh Intimates care instructions",
+      "description": "The content team corrected formatting and wording in product care instructions.",
+      "start_at": "2026-08-03T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-08-03T00:05:00Z",
+      "scope": {
+        "category": [
+          "Intimates"
+        ]
+      },
+      "source": "customer_service_log",
+      "source_ref": "simulated/background_018"
+    },
+    {
+      "event_id": "case_015_distractor",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2026-08-03T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-08-03T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_015_distractor"
+    },
+    {
+      "event_id": "case_015_event_01",
+      "event_type": "website_release",
+      "title": "Release an updated checkout form",
+      "description": "Input validation and submission logic were updated in the website checkout flow.",
+      "start_at": "2026-08-03T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-08-03T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Firefox"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_015_event_01"
+    },
+    {
+      "event_id": "background_038",
+      "event_type": "merchandising",
+      "title": "Maintain Men product display cards",
+      "description": "The merchandising team adjusted ordering among otherwise equivalent product cards within existing placements.",
+      "start_at": "2026-08-04T10:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-08-04T10:05:00Z",
+      "scope": {
+        "department": [
+          "Men"
+        ]
+      },
+      "source": "merchandising_log",
+      "source_ref": "simulated/background_038"
+    },
+    {
+      "event_id": "case_001_distractor",
+      "event_type": "channel_operations",
+      "title": "Refresh Email campaign creatives",
+      "description": "Campaign copy and product creatives were replaced without changing the channel.",
+      "start_at": "2026-08-10T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-08-10T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Email"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/case_001_distractor"
+    },
+    {
+      "event_id": "background_039",
+      "event_type": "fulfillment",
+      "title": "Update Houston TX procedure notes",
+      "description": "The warehouse updated handling instructions and staff documentation for its established workflow.",
+      "start_at": "2026-08-11T12:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-08-11T12:05:00Z",
+      "scope": {
+        "distribution_center": [
+          "Houston TX"
+        ]
+      },
+      "source": "warehouse_log",
+      "source_ref": "simulated/background_039"
+    },
+    {
+      "event_id": "background_019",
+      "event_type": "product_quality",
+      "title": "Clarify Accessories sizing guidance",
+      "description": "The content team clarified sizing terminology for existing product descriptions.",
+      "start_at": "2026-08-12T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-08-12T00:05:00Z",
+      "scope": {
+        "category": [
+          "Accessories"
+        ]
+      },
+      "source": "customer_service_log",
+      "source_ref": "simulated/background_019"
+    },
+    {
+      "event_id": "background_040",
+      "event_type": "fulfillment",
+      "title": "Inspect Memphis TN work areas",
+      "description": "The warehouse completed scheduled work-area checks and filed the inspection record.",
+      "start_at": "2026-10-05T12:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-10-05T12:05:00Z",
+      "scope": {
+        "distribution_center": [
+          "Memphis TN"
+        ]
+      },
+      "source": "warehouse_log",
+      "source_ref": "simulated/background_040"
+    },
+    {
+      "event_id": "case_007_distractor",
+      "event_type": "website_release",
+      "title": "Release updated cart interactions",
+      "description": "Cart quantity editing and navigation back to product pages were updated.",
+      "start_at": "2026-10-08T00:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-10-08T00:05:00Z",
+      "scope": {
+        "browser": [
+          "Chrome"
+        ]
+      },
+      "source": "deployment_log",
+      "source_ref": "simulated/case_007_distractor"
+    },
+    {
+      "event_id": "background_020",
+      "event_type": "product_quality",
+      "title": "Refresh Intimates care instructions",
+      "description": "The content team corrected formatting and wording in product care instructions.",
+      "start_at": "2026-10-08T23:00:00Z",
+      "end_at": null,
+      "recorded_at": "2026-10-08T23:05:00Z",
+      "scope": {
+        "category": [
+          "Intimates"
+        ]
+      },
+      "source": "customer_service_log",
+      "source_ref": "simulated/background_020"
+    },
+    {
+      "event_id": "mild_005_event_01",
+      "event_type": "channel_operations",
+      "title": "Refresh Email campaign creatives",
+      "description": "Campaign copy and product creatives were replaced without changing the channel.",
+      "start_at": "2026-10-26T00:00:00Z",
+      "end_at": "2026-11-02T00:00:00Z",
+      "recorded_at": "2026-10-26T00:05:00Z",
+      "scope": {
+        "session_channel": [
+          "Email"
+        ]
+      },
+      "source": "campaign_log",
+      "source_ref": "simulated/mild_005_event_01"
+    }
+  ]
+}
