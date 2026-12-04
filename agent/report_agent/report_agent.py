@@ -70,8 +70,7 @@ SETTINGS = ModelSettings(
 )
 
 
-# --------------------------------------------------------------------------- LLM output format
-# Every field is required (nullable where optional) so the JSON schema can be strict.
+#### Output format
 
 Unit = Literal["pct", "currency", "count", "number"]
 
@@ -140,7 +139,7 @@ class ReportDraft(BaseModel):
     recommendations: list[Recommendation]
 
 
-# --------------------------------------------------------------------------- prompt
+#### prompt
 
 REPORT_PROMPT = """\
 You are the Report Agent of ChatBI. You turn the results of the Query Agent (result
