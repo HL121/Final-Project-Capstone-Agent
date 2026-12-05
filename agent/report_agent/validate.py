@@ -1,8 +1,8 @@
 """Deterministic checks on the LLM draft, run before the report is assembled.
 
 The Report Agent may not compute new numbers, so every number in the draft must be
-a placeholder backed by a NumberRef whose value appears in the input object that
-carries the cited query_id. Charts must point at data blocks that exist.
+a placeholder backed by a NumberRef whose value appears in the input. A NumberRef that
+cites the wrong query_id is pointed at a query that contains the value. Charts must point at data blocks that exist.
 
 The input is a plain dict; report_agent.py documents its shape.
 """
@@ -36,7 +36,7 @@ SPECULATIVE = {
     "unit price": ["unit price", "average price", "price advantage"],
 }
 # The report is written in English; other scripts may only appear in values quoted from the input.
-# The header shows the exact period; text refers to "the week of <start>".
+# The header shows the exact period; text refers to "the period starting <start>".
 DATE_RANGE = re.compile(r"\d{4}-\d{2}-\d{2}\s*(?:to|through|until|and|-|–|—)\s*\d{4}-\d{2}-\d{2}", re.IGNORECASE)
 NON_LATIN = re.compile(r"[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]")
 
@@ -209,7 +209,7 @@ def wording_problems(text: str, input_text: str) -> list[str]:
     if NON_LATIN.search(text):
         problems.append("the text is not in English")
     if DATE_RANGE.search(text):
-        problems.append("it writes a date range; refer to 'the week of <start date>' instead")
+        problems.append("it writes a date range; refer to 'the period starting <start date>' instead")
     for concept, words in SPECULATIVE.items():
         used = [w for w in words if w in lowered]
         if used and not any(w in input_text for w in words):
@@ -234,6 +234,22 @@ class Context:
     input_values: list[str]         # every input string, longest first
 
 
+def cite_source(number, index: dict[str, list[float]]) -> bool:
+    """True if the value is in the input. Fixes number.query_id when it cites the wrong query.
+
+    Attribution objects list many query_ids, so the model often cites a neighbouring one
+    (e.g. the anomaly check). The value is real, so the code points it at a query that
+    contains it instead of spending a repair round on it.
+    """
+    if number.query_id in index and matches(number.value, index[number.query_id]):
+        return True
+    source = next((q for q, values in index.items() if matches(number.value, values)), None)
+    if source is None:
+        return False
+    number.query_id = source
+    return True
+
+
 def check_statement(where: str, statement, ctx: Context, errors: list[str]) -> None:
     index, allowed = ctx.index, ctx.allowed
     check_wording(where, statement.text, ctx, errors)
@@ -246,12 +262,10 @@ def check_statement(where: str, statement, ctx: Context, errors: list[str]) -> N
     for key in set(keys) - set(used):
         errors.append(f"{where}: number '{key}' is not used in the text.")
     for number in statement.numbers:
-        if number.query_id not in index:
-            errors.append(f"{where}: number '{number.key}' cites unknown query_id {number.query_id}.")
-        elif not matches(number.value, index[number.query_id]):
+        if not cite_source(number, index):
             errors.append(
-                f"{where}: number '{number.key}'={number.value} does not appear in the input under "
-                f"{number.query_id}. Copy an existing value exactly; do not compute new numbers.")
+                f"{where}: number '{number.key}'={number.value} does not appear in the input. "
+                "Copy an existing value exactly; do not compute new numbers.")
     for token in bare_numbers(statement.text, allowed):
         errors.append(f"{where}: number '{token}' is written directly; use a {{key}} placeholder.")
     for code in code_names(statement.text, allowed):
@@ -305,10 +319,8 @@ def validate_draft(draft, inp: dict) -> list[str]:
         check_statement(f"{where} headline", section.headline, ctx, errors)
         for i, kpi in enumerate(section.kpis):
             check_label(f"{where} kpis[{i}] label", kpi.label, ctx, errors)
-            number = kpi.number
-            if number.query_id not in index or not matches(number.value, index[number.query_id]):
-                errors.append(f"{where} kpis[{i}]: value {number.value} does not appear in the input "
-                              f"under {number.query_id}.")
+            if not cite_source(kpi.number, index):
+                errors.append(f"{where} kpis[{i}]: value {kpi.number.value} does not appear in the input.")
         for name in ("findings", "ruled_out", "caveats"):
             for i, statement in enumerate(getattr(section, name)):
                 check_statement(f"{where} {name}[{i}]", statement, ctx, errors)

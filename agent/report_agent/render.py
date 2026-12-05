@@ -80,6 +80,13 @@ METRICS = {
     "new_users": ("New users", "Users who signed up in the period."),
     "buyers": ("Buyers", "Users with at least one non-cancelled order."),
     "repeat_purchase_rate": ("Repeat purchase rate", "Share of buyers who ordered again after their first order."),
+    "gross_items": ("Items ordered", "Number of items ordered, including cancelled orders."),
+    "paid_items": ("Paid items", "Number of items in non-cancelled orders."),
+    "cancelled_gmv": ("Cancelled GMV", "Value of items in cancelled orders."),
+    "returned_gmv": ("Returned GMV", "Value of items returned so far, for orders placed in the period."),
+    "paid_cost": ("Product cost", "Product cost of items in non-cancelled orders."),
+    "converted_sessions": ("Converted sessions", "Number of sessions that include a purchase."),
+    "repeat_buyers": ("Repeat buyers", "Buyers who ordered again after their first order."),
 }
 DIMENSIONS = {
     "browser": "Browser", "session_channel": "Visit channel", "visitor_type": "Visitor type",
@@ -400,7 +407,7 @@ LABELS = {
         "eyebrow": {"user": "Analysis report", "patrol": "Monitoring report"},
         "trigger": {"user": "Requested analysis", "patrol": "Automated monitoring"},
         "kind": {"attribution": "Attribution", "query": "Data query"},
-        "status": {"root_cause_found": "Root cause identified", "inconclusive": "Root cause not confirmed",
+        "status": {"ok": "Drivers identified", "inconclusive": "Root cause not confirmed",
                    "no_anomaly": "Within normal range", "partial": "Partial results"},
         "priority": {"high": "High priority", "medium": "Medium priority", "low": "Low priority"},
         "period": "Period", "report_type": "Report type", "generated": "Generated", "request": "Report ID",
@@ -599,7 +606,7 @@ def chart_html(chart: dict[str, Any], L: dict) -> str:
 def status_tag(status: str | None, L: dict) -> str:
     if not status:
         return ""
-    tone = {"root_cause_found": "good", "inconclusive": "warn", "partial": "warn"}.get(status, "")
+    tone = {"ok": "good", "inconclusive": "warn", "partial": "warn"}.get(status, "")
     return f'<span class="tag {tone}">{esc(L["status"].get(status, status))}</span>'
 
 
