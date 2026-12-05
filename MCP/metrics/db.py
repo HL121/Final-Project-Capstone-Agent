@@ -70,6 +70,9 @@ def get_connection():
             for table, paths in files.items():
                 row_filter = row_filters.get(table, "")
                 _database.execute(f"CREATE VIEW {table} AS SELECT * FROM read_parquet({paths}) {row_filter}")
+            # Materialize once from the same scoped views, before locking access.
+            from .session_links import SESSION_LINK_SQL
+            _database.execute(f"CREATE TABLE order_item_sessions AS {SESSION_LINK_SQL}")
             _database.execute("SET enable_external_access = false")
             _database.execute("SET lock_configuration = true")
     return _database.cursor()

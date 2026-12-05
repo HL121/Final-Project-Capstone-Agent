@@ -1,144 +1,200 @@
 {
-  "description": "Metric definitions for theLook e-commerce. In `formula`: Σ x = sum of x, # x = number of distinct x; other metric names stand for their own values. Tables and joins are described in data/schema.md. Each metric's sql has placeholders: {start} and {end} (time range, end exclusive, end not later than analysis_end), {analysis_end}, and {dimension}, {joins}, {group_by}. For a total, replace {dimension}, {joins} and {group_by} with empty text. To split by a dimension, look up dimensions[<name>][<metric base>] and replace {dimension} with '<column> AS dimension_value,', {joins} with its join, and {group_by} with 'GROUP BY 1'.",
+  "description": "Metric definitions for theLook e-commerce. In `formula`: Σ x = sum of x, # x = number of distinct x; other metric names stand for their own values. Tables and joins are described in data/schema.md. Each metric's sql has placeholders: {start} and {end} (time range, end exclusive, end not later than analysis_end), {analysis_end}, and {dimension}, {joins}, {group_by}. For a total, replace {dimension}, {joins} and {group_by} with empty text. To split by a dimension, look up dimensions[<name>][<metric base>] and replace {dimension} with '<column> AS dimension_value,', {joins} with its join, and {group_by} with 'GROUP BY 1'. Version 2: {filters} is a tool-generated parameterized predicate (empty without filters). join_keys refer to join_definitions and must be deduplicated. Primary decompositions are exact transaction identities; traffic decomposition is a separately labelled diagnostic. Aggregation metadata distinguishes time and dimension aggregation.",
   "analysis_end": "2026-11-26",
   "dimensions": {
     "browser": {
-      "description": "Browser of the session. For order-item metrics, the browser of the item's purchase session.",
+      "description": "Session browser. On order items: bounded one-to-one purchase-session association (purchase precedes item by 0–180 seconds). Unmatched items stay NULL.",
       "sessions": {
         "column": "s.browser",
-        "join": ""
+        "join": "",
+        "join_keys": []
       },
       "order_items": {
         "column": "ls.browser",
-        "join": "LEFT JOIN (SELECT order_item_id, browser, session_channel FROM (SELECT oi2.id AS order_item_id, s2.browser, s2.session_channel, ROW_NUMBER() OVER (PARTITION BY s2.session_id ORDER BY abs(epoch(s2.purchase_at) - epoch(oi2.created_at))) AS rn FROM (SELECT session_id, ANY_VALUE(user_id) AS user_id, ANY_VALUE(browser) AS browser, ANY_VALUE(traffic_source) AS session_channel, MAX(created_at) FILTER (WHERE event_type = 'purchase') AS purchase_at FROM events GROUP BY session_id HAVING COUNT(*) FILTER (WHERE event_type = 'purchase') = 1) s2 JOIN order_items oi2 ON oi2.user_id = s2.user_id) WHERE rn = 1 QUALIFY ROW_NUMBER() OVER (PARTITION BY order_item_id ORDER BY browser) = 1) ls ON ls.order_item_id = oi.id"
+        "join": "LEFT JOIN order_item_sessions ls ON ls.order_item_id = oi.id",
+        "join_keys": [
+          "item_session"
+        ]
       }
     },
     "session_channel": {
-      "description": "Channel the visit came from (events.traffic_source). Not the same as acquisition_channel.",
+      "description": "Visit channel, not acquisition channel. Order-item association uses the same bounded session mapping as browser; unmatched items stay NULL.",
       "sessions": {
         "column": "s.traffic_source",
-        "join": ""
+        "join": "",
+        "join_keys": []
       },
       "order_items": {
         "column": "ls.session_channel",
-        "join": "LEFT JOIN (SELECT order_item_id, browser, session_channel FROM (SELECT oi2.id AS order_item_id, s2.browser, s2.session_channel, ROW_NUMBER() OVER (PARTITION BY s2.session_id ORDER BY abs(epoch(s2.purchase_at) - epoch(oi2.created_at))) AS rn FROM (SELECT session_id, ANY_VALUE(user_id) AS user_id, ANY_VALUE(browser) AS browser, ANY_VALUE(traffic_source) AS session_channel, MAX(created_at) FILTER (WHERE event_type = 'purchase') AS purchase_at FROM events GROUP BY session_id HAVING COUNT(*) FILTER (WHERE event_type = 'purchase') = 1) s2 JOIN order_items oi2 ON oi2.user_id = s2.user_id) WHERE rn = 1 QUALIFY ROW_NUMBER() OVER (PARTITION BY order_item_id ORDER BY browser) = 1) ls ON ls.order_item_id = oi.id"
+        "join": "LEFT JOIN order_item_sessions ls ON ls.order_item_id = oi.id",
+        "join_keys": [
+          "item_session"
+        ]
       }
     },
     "visitor_type": {
       "description": "guest (not logged in) or logged_in. Guests never purchase.",
       "sessions": {
         "column": "CASE WHEN s.user_id IS NULL THEN 'guest' ELSE 'logged_in' END",
-        "join": ""
+        "join": "",
+        "join_keys": []
       }
     },
     "gender": {
       "description": "User gender: F, M.",
       "order_items": {
         "column": "u.gender",
-        "join": "JOIN users u ON u.id = o.user_id"
+        "join": "JOIN users u ON u.id = o.user_id",
+        "join_keys": [
+          "users"
+        ]
       },
       "orders": {
         "column": "u.gender",
-        "join": "JOIN users u ON u.id = o.user_id"
+        "join": "JOIN users u ON u.id = o.user_id",
+        "join_keys": [
+          "users"
+        ]
       },
       "users": {
         "column": "u.gender",
-        "join": ""
+        "join": "",
+        "join_keys": []
       }
     },
     "age_group": {
       "description": "User age bucket: 12-17, 18-24, 25-34, 35-44, 45-54, 55-64, 65+.",
       "order_items": {
         "column": "CASE WHEN u.age < 18 THEN '12-17' WHEN u.age < 25 THEN '18-24' WHEN u.age < 35 THEN '25-34' WHEN u.age < 45 THEN '35-44' WHEN u.age < 55 THEN '45-54' WHEN u.age < 65 THEN '55-64' ELSE '65+' END",
-        "join": "JOIN users u ON u.id = o.user_id"
+        "join": "JOIN users u ON u.id = o.user_id",
+        "join_keys": [
+          "users"
+        ]
       },
       "orders": {
         "column": "CASE WHEN u.age < 18 THEN '12-17' WHEN u.age < 25 THEN '18-24' WHEN u.age < 35 THEN '25-34' WHEN u.age < 45 THEN '35-44' WHEN u.age < 55 THEN '45-54' WHEN u.age < 65 THEN '55-64' ELSE '65+' END",
-        "join": "JOIN users u ON u.id = o.user_id"
+        "join": "JOIN users u ON u.id = o.user_id",
+        "join_keys": [
+          "users"
+        ]
       },
       "users": {
         "column": "CASE WHEN u.age < 18 THEN '12-17' WHEN u.age < 25 THEN '18-24' WHEN u.age < 35 THEN '25-34' WHEN u.age < 45 THEN '35-44' WHEN u.age < 55 THEN '45-54' WHEN u.age < 65 THEN '55-64' ELSE '65+' END",
-        "join": ""
+        "join": "",
+        "join_keys": []
       }
     },
     "country": {
       "description": "User country ('España' normalized to 'Spain'; Brazil is spelled 'Brasil').",
       "order_items": {
         "column": "CASE WHEN u.country = 'España' THEN 'Spain' ELSE u.country END",
-        "join": "JOIN users u ON u.id = o.user_id"
+        "join": "JOIN users u ON u.id = o.user_id",
+        "join_keys": [
+          "users"
+        ]
       },
       "orders": {
         "column": "CASE WHEN u.country = 'España' THEN 'Spain' ELSE u.country END",
-        "join": "JOIN users u ON u.id = o.user_id"
+        "join": "JOIN users u ON u.id = o.user_id",
+        "join_keys": [
+          "users"
+        ]
       },
       "users": {
         "column": "CASE WHEN u.country = 'España' THEN 'Spain' ELSE u.country END",
-        "join": ""
+        "join": "",
+        "join_keys": []
       }
     },
     "acquisition_channel": {
       "description": "Channel the user signed up through (users.traffic_source). Not the same as session_channel.",
       "order_items": {
         "column": "u.traffic_source",
-        "join": "JOIN users u ON u.id = o.user_id"
+        "join": "JOIN users u ON u.id = o.user_id",
+        "join_keys": [
+          "users"
+        ]
       },
       "orders": {
         "column": "u.traffic_source",
-        "join": "JOIN users u ON u.id = o.user_id"
+        "join": "JOIN users u ON u.id = o.user_id",
+        "join_keys": [
+          "users"
+        ]
       },
       "users": {
         "column": "u.traffic_source",
-        "join": ""
+        "join": "",
+        "join_keys": []
       }
     },
     "customer_type": {
-      "description": "new = the user's first non-cancelled order, else returning. Only for non-cancelled orders.",
+      "description": "Order-level classification: new = first non-cancelled order timestamp; returning = later orders. A person can contribute to both slices within a period. Based on snapshot status.",
       "order_items": {
         "column": "CASE WHEN o.created_at = fo.first_at THEN 'new' ELSE 'returning' END",
-        "join": "JOIN (SELECT user_id, MIN(created_at) AS first_at FROM orders WHERE status <> 'Cancelled' GROUP BY user_id) fo ON fo.user_id = o.user_id"
+        "join": "JOIN (SELECT user_id, MIN(created_at) AS first_at FROM orders WHERE status <> 'Cancelled' GROUP BY user_id) fo ON fo.user_id = o.user_id",
+        "join_keys": [
+          "first_order"
+        ]
       },
       "orders": {
         "column": "CASE WHEN o.created_at = fo.first_at THEN 'new' ELSE 'returning' END",
-        "join": "JOIN (SELECT user_id, MIN(created_at) AS first_at FROM orders WHERE status <> 'Cancelled' GROUP BY user_id) fo ON fo.user_id = o.user_id"
+        "join": "JOIN (SELECT user_id, MIN(created_at) AS first_at FROM orders WHERE status <> 'Cancelled' GROUP BY user_id) fo ON fo.user_id = o.user_id",
+        "join_keys": [
+          "first_order"
+        ]
       }
     },
     "category": {
       "description": "Product category (26 values).",
       "order_items": {
         "column": "p.category",
-        "join": "JOIN products p ON p.id = oi.product_id"
+        "join": "JOIN products p ON p.id = oi.product_id",
+        "join_keys": [
+          "products"
+        ]
       }
     },
     "department": {
       "description": "Men or Women. Same split as gender on order-item metrics; do not use both.",
       "order_items": {
         "column": "p.department",
-        "join": "JOIN products p ON p.id = oi.product_id"
+        "join": "JOIN products p ON p.id = oi.product_id",
+        "join_keys": [
+          "products"
+        ]
       }
     },
     "brand": {
       "description": "Product brand (~2.7k values); look at the top values only.",
       "order_items": {
         "column": "p.brand",
-        "join": "JOIN products p ON p.id = oi.product_id"
+        "join": "JOIN products p ON p.id = oi.product_id",
+        "join_keys": [
+          "products"
+        ]
       }
     },
     "distribution_center": {
       "description": "Distribution center that ships the product.",
       "order_items": {
         "column": "dc.name",
-        "join": "JOIN products p ON p.id = oi.product_id JOIN distribution_centers dc ON dc.id = p.distribution_center_id"
+        "join": "JOIN products p ON p.id = oi.product_id JOIN distribution_centers dc ON dc.id = p.distribution_center_id",
+        "join_keys": [
+          "products",
+          "distribution_centers"
+        ]
       }
     }
   },
   "metrics": [
     {
       "name": "paid_gmv",
-      "description": "GMV: value of non-cancelled order items. Default meaning of 'GMV'.",
+      "description": "Non-cancelled item amount, including Processing/Shipped/Complete/Returned snapshot statuses. Project default GMV; no payment-success timestamp exists.",
       "formula": "Σ order_items.sale_price, where orders.status ≠ 'Cancelled'",
       "base": "order_items",
-      "sql": "SELECT {dimension} SUM(oi.sale_price) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
-      "decomposition": "paid_gmv = gross_gmv × (1 − cancel_rate)",
+      "sql": "SELECT {dimension} COALESCE(SUM(oi.sale_price), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "decomposition": "paid_gmv = orders × aov",
       "dimensions": [
         "browser",
         "session_channel",
@@ -151,14 +207,77 @@
         "department",
         "brand",
         "distribution_center"
-      ]
+      ],
+      "aggregation_type": "additive",
+      "decomposition_spec": {
+        "operator": "product",
+        "exact": true,
+        "factors": [
+          {
+            "metric": "orders",
+            "transform": "identity"
+          },
+          {
+            "metric": "aov",
+            "transform": "identity"
+          }
+        ]
+      },
+      "decomposition_alternatives": [
+        {
+          "id": "cancellation",
+          "formula": "paid_gmv = gross_gmv × (1 − cancel_rate)",
+          "operator": "product",
+          "exact": true,
+          "factors": [
+            {
+              "metric": "gross_gmv",
+              "transform": "identity"
+            },
+            {
+              "metric": "cancel_rate",
+              "transform": "one_minus"
+            }
+          ]
+        },
+        {
+          "id": "additive",
+          "formula": "paid_gmv = gross_gmv − cancelled_gmv",
+          "operator": "sum",
+          "exact": true,
+          "factors": [
+            {
+              "metric": "gross_gmv",
+              "transform": "identity"
+            },
+            {
+              "metric": "cancelled_gmv",
+              "transform": "negate"
+            }
+          ]
+        }
+      ],
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "USD",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "order_item"
     },
     {
       "name": "net_gmv",
       "description": "Paid GMV minus items already returned. The last 14 days are not final (returns arrive up to ~11 days after the order).",
       "formula": "paid_gmv − (Σ order_items.sale_price, where orders.status = 'Returned' and orders.returned_at < analysis_end)",
       "base": "order_items",
-      "sql": "SELECT {dimension} SUM(oi.sale_price) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND NOT (o.status = 'Returned' AND o.returned_at < TIMESTAMP '{analysis_end}') AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
+      "sql": "SELECT {dimension} COALESCE(SUM(oi.sale_price), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND NOT (o.status = 'Returned' AND o.returned_at < TIMESTAMP '{analysis_end}') AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
       "decomposition": "net_gmv = paid_gmv × (1 − return_rate)",
       "dimensions": [
         "browser",
@@ -172,14 +291,61 @@
         "department",
         "brand",
         "distribution_center"
-      ]
+      ],
+      "aggregation_type": "additive",
+      "decomposition_spec": {
+        "operator": "product",
+        "exact": true,
+        "factors": [
+          {
+            "metric": "paid_gmv",
+            "transform": "identity"
+          },
+          {
+            "metric": "return_rate",
+            "transform": "one_minus"
+          }
+        ]
+      },
+      "decomposition_alternatives": [
+        {
+          "id": "additive",
+          "formula": "net_gmv = paid_gmv − returned_gmv",
+          "operator": "sum",
+          "exact": true,
+          "factors": [
+            {
+              "metric": "paid_gmv",
+              "transform": "identity"
+            },
+            {
+              "metric": "returned_gmv",
+              "transform": "negate"
+            }
+          ]
+        }
+      ],
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "USD",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 14,
+      "base_grain": "order_item"
     },
     {
       "name": "orders",
-      "description": "Number of non-cancelled orders.",
+      "description": "Non-cancelled order count by snapshot status; not a verified paid-order count.",
       "formula": "# orders.order_id, where orders.status ≠ 'Cancelled'",
       "base": "orders",
-      "sql": "SELECT {dimension} COUNT(*) AS value FROM orders o {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
+      "sql": "SELECT {dimension} COUNT(*) AS value FROM orders o {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
       "decomposition": null,
       "dimensions": [
         "gender",
@@ -187,41 +353,101 @@
         "country",
         "acquisition_channel",
         "customer_type"
-      ]
+      ],
+      "aggregation_type": "additive",
+      "entity_grain": "order",
+      "time_column": "o.created_at",
+      "unit": "count",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "order"
     },
     {
       "name": "sessions",
       "description": "Number of sessions (visits), guests included. The unit of traffic. A session is dated by its first event.",
       "formula": "# events.session_id",
       "base": "sessions",
-      "sql": "SELECT {dimension} COUNT(*) AS value FROM (SELECT session_id, ANY_VALUE(user_id) AS user_id, ANY_VALUE(browser) AS browser, ANY_VALUE(traffic_source) AS traffic_source, MIN(created_at) AS start_at, MAX((event_type = 'purchase')::INT) AS converted FROM events GROUP BY session_id) s {joins} WHERE s.start_at >= TIMESTAMP '{start}' AND s.start_at < TIMESTAMP '{end}' {group_by}",
+      "sql": "SELECT {dimension} COUNT(*) AS value FROM (SELECT session_id, ANY_VALUE(user_id) AS user_id, ANY_VALUE(browser) AS browser, ANY_VALUE(traffic_source) AS traffic_source, MIN(created_at) AS start_at, MAX((event_type = 'purchase')::INT) AS converted FROM events GROUP BY session_id) s {joins} WHERE s.start_at >= TIMESTAMP '{start}' AND s.start_at < TIMESTAMP '{end}' {filters} {group_by}",
       "decomposition": null,
       "dimensions": [
         "browser",
         "session_channel",
         "visitor_type"
-      ]
+      ],
+      "aggregation_type": "additive",
+      "entity_grain": "session",
+      "time_column": "s.start_at",
+      "unit": "count",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "session"
     },
     {
       "name": "conversion_rate",
       "description": "Share of sessions with a purchase. Guests never purchase, so the overall rate mostly reflects the guest share.",
       "formula": "(# events.session_id, where the session has a 'purchase' event) / sessions",
       "base": "sessions",
-      "sql": "SELECT {dimension} AVG(s.converted) AS value FROM (SELECT session_id, ANY_VALUE(user_id) AS user_id, ANY_VALUE(browser) AS browser, ANY_VALUE(traffic_source) AS traffic_source, MIN(created_at) AS start_at, MAX((event_type = 'purchase')::INT) AS converted FROM events GROUP BY session_id) s {joins} WHERE s.start_at >= TIMESTAMP '{start}' AND s.start_at < TIMESTAMP '{end}' {group_by}",
-      "decomposition": null,
+      "sql": "SELECT {dimension} AVG(s.converted) AS value FROM (SELECT session_id, ANY_VALUE(user_id) AS user_id, ANY_VALUE(browser) AS browser, ANY_VALUE(traffic_source) AS traffic_source, MIN(created_at) AS start_at, MAX((event_type = 'purchase')::INT) AS converted FROM events GROUP BY session_id) s {joins} WHERE s.start_at >= TIMESTAMP '{start}' AND s.start_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "decomposition": "conversion_rate = converted_sessions / sessions",
       "dimensions": [
         "browser",
         "session_channel",
         "visitor_type"
-      ]
+      ],
+      "aggregation_type": "weighted_mean",
+      "weight_metric": "sessions",
+      "entity_grain": "session",
+      "time_column": "s.start_at",
+      "unit": "ratio",
+      "numerator_metric": "converted_sessions",
+      "denominator_metric": "sessions",
+      "aggregation": {
+        "over_time": "recompute_ratio",
+        "over_dimensions": "denominator_weighted_mean"
+      },
+      "empty_value_policy": "null",
+      "zero_denominator_policy": "null",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "decomposition_spec": {
+        "operator": "ratio",
+        "exact": true,
+        "factors": [
+          {
+            "metric": "converted_sessions",
+            "transform": "identity"
+          },
+          {
+            "metric": "sessions",
+            "transform": "identity"
+          }
+        ]
+      },
+      "base_grain": "session"
     },
     {
       "name": "gross_gmv",
       "description": "Value of all order items, including cancelled orders.",
       "formula": "Σ order_items.sale_price",
       "base": "order_items",
-      "sql": "SELECT {dimension} SUM(oi.sale_price) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
-      "decomposition": "gross_gmv ≈ sessions × conversion_rate × value_per_item (within ~1% per week: purchase sessions are dated by visit time, GMV by order time)",
+      "sql": "SELECT {dimension} COALESCE(SUM(oi.sale_price), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "decomposition": "gross_gmv = gross_items × value_per_item",
       "dimensions": [
         "browser",
         "session_channel",
@@ -233,14 +459,65 @@
         "department",
         "brand",
         "distribution_center"
-      ]
+      ],
+      "aggregation_type": "additive",
+      "decomposition_spec": {
+        "operator": "product",
+        "exact": true,
+        "factors": [
+          {
+            "metric": "gross_items",
+            "transform": "identity"
+          },
+          {
+            "metric": "value_per_item",
+            "transform": "identity"
+          }
+        ]
+      },
+      "decomposition_alternatives": [
+        {
+          "id": "traffic_diagnostic",
+          "formula": "gross_gmv ≈ sessions × conversion_rate × value_per_item (tracking diagnostic, not an identity)",
+          "operator": "product",
+          "exact": false,
+          "factors": [
+            {
+              "metric": "sessions",
+              "transform": "identity"
+            },
+            {
+              "metric": "conversion_rate",
+              "transform": "identity"
+            },
+            {
+              "metric": "value_per_item",
+              "transform": "identity"
+            }
+          ]
+        }
+      ],
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "USD",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "order_item"
     },
     {
       "name": "value_per_item",
       "description": "Average sale price of an order item. Prices never change, so it only moves through product mix.",
       "formula": "gross_gmv / # order_items.id",
       "base": "order_items",
-      "sql": "SELECT {dimension} SUM(oi.sale_price) / COUNT(*) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
+      "sql": "SELECT {dimension} SUM(oi.sale_price) / NULLIF(COUNT(*), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
       "decomposition": null,
       "dimensions": [
         "browser",
@@ -253,15 +530,49 @@
         "department",
         "brand",
         "distribution_center"
-      ]
+      ],
+      "aggregation_type": "weighted_mean",
+      "weight_metric": "gross_items",
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "USD",
+      "numerator_metric": "gross_gmv",
+      "denominator_metric": "gross_items",
+      "aggregation": {
+        "over_time": "recompute_ratio",
+        "over_dimensions": "denominator_weighted_mean"
+      },
+      "empty_value_policy": "null",
+      "zero_denominator_policy": "null",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "decomposition_alternatives": [
+        {
+          "id": "ratio",
+          "formula": "value_per_item = gross_gmv / gross_items",
+          "operator": "ratio",
+          "exact": true,
+          "factors": [
+            {
+              "metric": "gross_gmv",
+              "transform": "identity"
+            },
+            {
+              "metric": "gross_items",
+              "transform": "identity"
+            }
+          ]
+        }
+      ],
+      "base_grain": "order_item"
     },
     {
       "name": "cancel_rate",
       "description": "Share of gross GMV in cancelled orders.",
       "formula": "(Σ order_items.sale_price, where orders.status = 'Cancelled') / gross_gmv",
       "base": "order_items",
-      "sql": "SELECT {dimension} SUM(oi.sale_price) FILTER (WHERE o.status = 'Cancelled') / SUM(oi.sale_price) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
-      "decomposition": null,
+      "sql": "SELECT {dimension} COALESCE(SUM(oi.sale_price) FILTER (WHERE o.status = 'Cancelled'), 0) / NULLIF(SUM(oi.sale_price), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "decomposition": "cancel_rate = cancelled_gmv / gross_gmv",
       "dimensions": [
         "browser",
         "session_channel",
@@ -273,15 +584,46 @@
         "department",
         "brand",
         "distribution_center"
-      ]
+      ],
+      "aggregation_type": "weighted_mean",
+      "weight_metric": "gross_gmv",
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "ratio",
+      "numerator_metric": "cancelled_gmv",
+      "denominator_metric": "gross_gmv",
+      "aggregation": {
+        "over_time": "recompute_ratio",
+        "over_dimensions": "denominator_weighted_mean"
+      },
+      "empty_value_policy": "null",
+      "zero_denominator_policy": "null",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "display_name": "Cancelled amount share",
+      "decomposition_spec": {
+        "operator": "ratio",
+        "exact": true,
+        "factors": [
+          {
+            "metric": "cancelled_gmv",
+            "transform": "identity"
+          },
+          {
+            "metric": "gross_gmv",
+            "transform": "identity"
+          }
+        ]
+      },
+      "base_grain": "order_item"
     },
     {
       "name": "return_rate",
-      "description": "Share of paid GMV already returned. The last 14 days are not final.",
+      "description": "Returned amount / non-cancelled amount for orders CREATED in the window, observed at analysis_end. Not returns occurring in the window; final 14 days are immature.",
       "formula": "(paid_gmv − net_gmv) / paid_gmv",
       "base": "order_items",
-      "sql": "SELECT {dimension} SUM(oi.sale_price) FILTER (WHERE o.status = 'Returned' AND o.returned_at < TIMESTAMP '{analysis_end}') / SUM(oi.sale_price) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
-      "decomposition": null,
+      "sql": "SELECT {dimension} COALESCE(SUM(oi.sale_price) FILTER (WHERE o.status = 'Returned' AND o.returned_at < TIMESTAMP '{analysis_end}'), 0) / NULLIF(SUM(oi.sale_price), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "decomposition": "return_rate = returned_gmv / paid_gmv",
       "dimensions": [
         "browser",
         "session_channel",
@@ -294,14 +636,45 @@
         "department",
         "brand",
         "distribution_center"
-      ]
+      ],
+      "aggregation_type": "weighted_mean",
+      "weight_metric": "paid_gmv",
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "ratio",
+      "numerator_metric": "returned_gmv",
+      "denominator_metric": "paid_gmv",
+      "aggregation": {
+        "over_time": "recompute_ratio",
+        "over_dimensions": "denominator_weighted_mean"
+      },
+      "empty_value_policy": "null",
+      "zero_denominator_policy": "null",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 14,
+      "display_name": "Returned amount share",
+      "decomposition_spec": {
+        "operator": "ratio",
+        "exact": true,
+        "factors": [
+          {
+            "metric": "returned_gmv",
+            "transform": "identity"
+          },
+          {
+            "metric": "paid_gmv",
+            "transform": "identity"
+          }
+        ]
+      },
+      "base_grain": "order_item"
     },
     {
       "name": "aov",
       "description": "Average order value: paid GMV per non-cancelled order.",
       "formula": "paid_gmv / orders",
       "base": "order_items",
-      "sql": "SELECT {dimension} SUM(oi.sale_price) / COUNT(DISTINCT o.order_id) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
+      "sql": "SELECT {dimension} SUM(oi.sale_price) / NULLIF(COUNT(DISTINCT o.order_id), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
       "decomposition": "aov = items_per_order × paid_value_per_item",
       "dimensions": [
         "gender",
@@ -309,14 +682,62 @@
         "country",
         "acquisition_channel",
         "customer_type"
-      ]
+      ],
+      "aggregation_type": "weighted_mean",
+      "weight_metric": "orders",
+      "decomposition_spec": {
+        "operator": "product",
+        "exact": true,
+        "factors": [
+          {
+            "metric": "items_per_order",
+            "transform": "identity"
+          },
+          {
+            "metric": "paid_value_per_item",
+            "transform": "identity"
+          }
+        ]
+      },
+      "entity_grain": "order",
+      "time_column": "o.created_at",
+      "unit": "USD",
+      "numerator_metric": "paid_gmv",
+      "denominator_metric": "orders",
+      "aggregation": {
+        "over_time": "recompute_ratio",
+        "over_dimensions": "denominator_weighted_mean"
+      },
+      "empty_value_policy": "null",
+      "zero_denominator_policy": "null",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "decomposition_alternatives": [
+        {
+          "id": "ratio",
+          "formula": "aov = paid_gmv / orders",
+          "operator": "ratio",
+          "exact": true,
+          "factors": [
+            {
+              "metric": "paid_gmv",
+              "transform": "identity"
+            },
+            {
+              "metric": "orders",
+              "transform": "identity"
+            }
+          ]
+        }
+      ],
+      "base_grain": "order_item"
     },
     {
       "name": "items_per_order",
       "description": "Order items per non-cancelled order.",
       "formula": "(# order_items.id, where orders.status ≠ 'Cancelled') / orders",
       "base": "order_items",
-      "sql": "SELECT {dimension} COUNT(*) * 1.0 / COUNT(DISTINCT o.order_id) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
+      "sql": "SELECT {dimension} COUNT(*) * 1.0 / NULLIF(COUNT(DISTINCT o.order_id), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
       "decomposition": null,
       "dimensions": [
         "gender",
@@ -324,14 +745,48 @@
         "country",
         "acquisition_channel",
         "customer_type"
-      ]
+      ],
+      "aggregation_type": "weighted_mean",
+      "weight_metric": "orders",
+      "entity_grain": "order",
+      "time_column": "o.created_at",
+      "unit": "items_per_order",
+      "numerator_metric": "paid_items",
+      "denominator_metric": "orders",
+      "aggregation": {
+        "over_time": "recompute_ratio",
+        "over_dimensions": "denominator_weighted_mean"
+      },
+      "empty_value_policy": "null",
+      "zero_denominator_policy": "null",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "decomposition_alternatives": [
+        {
+          "id": "ratio",
+          "formula": "items_per_order = paid_items / orders",
+          "operator": "ratio",
+          "exact": true,
+          "factors": [
+            {
+              "metric": "paid_items",
+              "transform": "identity"
+            },
+            {
+              "metric": "orders",
+              "transform": "identity"
+            }
+          ]
+        }
+      ],
+      "base_grain": "order_item"
     },
     {
       "name": "paid_value_per_item",
       "description": "Average sale price of a non-cancelled order item. Together with items_per_order it explains AOV.",
       "formula": "paid_gmv / (# order_items.id, where orders.status ≠ 'Cancelled')",
       "base": "order_items",
-      "sql": "SELECT {dimension} SUM(oi.sale_price) / COUNT(*) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
+      "sql": "SELECT {dimension} SUM(oi.sale_price) / NULLIF(COUNT(*), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
       "decomposition": null,
       "dimensions": [
         "browser",
@@ -345,14 +800,48 @@
         "department",
         "brand",
         "distribution_center"
-      ]
+      ],
+      "aggregation_type": "weighted_mean",
+      "weight_metric": "paid_items",
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "USD",
+      "numerator_metric": "paid_gmv",
+      "denominator_metric": "paid_items",
+      "aggregation": {
+        "over_time": "recompute_ratio",
+        "over_dimensions": "denominator_weighted_mean"
+      },
+      "empty_value_policy": "null",
+      "zero_denominator_policy": "null",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "decomposition_alternatives": [
+        {
+          "id": "ratio",
+          "formula": "paid_value_per_item = paid_gmv / paid_items",
+          "operator": "ratio",
+          "exact": true,
+          "factors": [
+            {
+              "metric": "paid_gmv",
+              "transform": "identity"
+            },
+            {
+              "metric": "paid_items",
+              "transform": "identity"
+            }
+          ]
+        }
+      ],
+      "base_grain": "order_item"
     },
     {
       "name": "gross_margin",
       "description": "Sale price minus product cost, over non-cancelled order items.",
       "formula": "Σ (order_items.sale_price − products.cost), where orders.status ≠ 'Cancelled'",
       "base": "order_items",
-      "sql": "SELECT {dimension} SUM(oi.sale_price - pc.cost) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products pc ON pc.id = oi.product_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
+      "sql": "SELECT {dimension} COALESCE(SUM(oi.sale_price - pc.cost), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products pc ON pc.id = oi.product_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
       "decomposition": "gross_margin = paid_gmv × margin_rate",
       "dimensions": [
         "browser",
@@ -366,14 +855,249 @@
         "department",
         "brand",
         "distribution_center"
-      ]
+      ],
+      "aggregation_type": "additive",
+      "decomposition_spec": {
+        "operator": "product",
+        "exact": true,
+        "factors": [
+          {
+            "metric": "paid_gmv",
+            "transform": "identity"
+          },
+          {
+            "metric": "margin_rate",
+            "transform": "identity"
+          }
+        ]
+      },
+      "decomposition_alternatives": [
+        {
+          "id": "additive",
+          "formula": "gross_margin = paid_gmv − paid_cost",
+          "operator": "sum",
+          "exact": true,
+          "factors": [
+            {
+              "metric": "paid_gmv",
+              "transform": "identity"
+            },
+            {
+              "metric": "paid_cost",
+              "transform": "negate"
+            }
+          ]
+        }
+      ],
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "USD",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "order_item"
     },
     {
       "name": "margin_rate",
       "description": "Gross margin as a share of paid GMV.",
       "formula": "gross_margin / paid_gmv",
       "base": "order_items",
-      "sql": "SELECT {dimension} SUM(oi.sale_price - pc.cost) / SUM(oi.sale_price) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products pc ON pc.id = oi.product_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
+      "sql": "SELECT {dimension} SUM(oi.sale_price - pc.cost) / NULLIF(SUM(oi.sale_price), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products pc ON pc.id = oi.product_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "decomposition": "margin_rate = gross_margin / paid_gmv",
+      "dimensions": [
+        "browser",
+        "session_channel",
+        "gender",
+        "age_group",
+        "country",
+        "acquisition_channel",
+        "customer_type",
+        "category",
+        "department",
+        "brand",
+        "distribution_center"
+      ],
+      "aggregation_type": "weighted_mean",
+      "weight_metric": "paid_gmv",
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "ratio",
+      "numerator_metric": "gross_margin",
+      "denominator_metric": "paid_gmv",
+      "aggregation": {
+        "over_time": "recompute_ratio",
+        "over_dimensions": "denominator_weighted_mean"
+      },
+      "empty_value_policy": "null",
+      "zero_denominator_policy": "null",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "decomposition_spec": {
+        "operator": "ratio",
+        "exact": true,
+        "factors": [
+          {
+            "metric": "gross_margin",
+            "transform": "identity"
+          },
+          {
+            "metric": "paid_gmv",
+            "transform": "identity"
+          }
+        ]
+      },
+      "base_grain": "order_item"
+    },
+    {
+      "name": "new_users",
+      "description": "Number of users who signed up.",
+      "formula": "# users.id",
+      "base": "users",
+      "sql": "SELECT {dimension} COUNT(*) AS value FROM users u {joins} WHERE u.created_at >= TIMESTAMP '{start}' AND u.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "decomposition": null,
+      "dimensions": [
+        "gender",
+        "age_group",
+        "country",
+        "acquisition_channel"
+      ],
+      "aggregation_type": "additive",
+      "entity_grain": "user",
+      "time_column": "u.created_at",
+      "unit": "count",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "user"
+    },
+    {
+      "name": "buyers",
+      "description": "Distinct users with at least one non-cancelled order. Compute over the whole period; do not sum daily values.",
+      "formula": "# orders.user_id, where orders.status ≠ 'Cancelled'",
+      "base": "orders",
+      "sql": "SELECT {dimension} COUNT(DISTINCT o.user_id) AS value FROM orders o {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "decomposition": null,
+      "dimensions": [
+        "gender",
+        "age_group",
+        "country",
+        "acquisition_channel"
+      ],
+      "aggregation_type": "additive",
+      "entity_grain": "user",
+      "time_column": "o.created_at",
+      "unit": "count",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "recompute_distinct",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "order"
+    },
+    {
+      "name": "repeat_purchase_rate",
+      "description": "Share of buyers in the period who placed an order after their first non-cancelled order.",
+      "formula": "(# orders.user_id, where the order is not the user's first non-cancelled order) / buyers",
+      "base": "orders",
+      "sql": "WITH f AS (SELECT user_id, MIN(created_at) AS first_at FROM orders WHERE status <> 'Cancelled' GROUP BY user_id) SELECT {dimension} COUNT(DISTINCT o.user_id) FILTER (WHERE o.created_at > f.first_at) * 1.0 / NULLIF(COUNT(DISTINCT o.user_id), 0) AS value FROM orders o JOIN f ON f.user_id = o.user_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "decomposition": "repeat_purchase_rate = repeat_buyers / buyers",
+      "dimensions": [
+        "gender",
+        "age_group",
+        "country",
+        "acquisition_channel"
+      ],
+      "aggregation_type": "weighted_mean",
+      "weight_metric": "buyers",
+      "entity_grain": "order",
+      "time_column": "o.created_at",
+      "unit": "ratio",
+      "numerator_metric": "repeat_buyers",
+      "denominator_metric": "buyers",
+      "aggregation": {
+        "over_time": "recompute_ratio",
+        "over_dimensions": "denominator_weighted_mean"
+      },
+      "empty_value_policy": "null",
+      "zero_denominator_policy": "null",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "decomposition_spec": {
+        "operator": "ratio",
+        "exact": true,
+        "factors": [
+          {
+            "metric": "repeat_buyers",
+            "transform": "identity"
+          },
+          {
+            "metric": "buyers",
+            "transform": "identity"
+          }
+        ]
+      },
+      "base_grain": "order"
+    },
+    {
+      "name": "gross_items",
+      "description": "Order item count used as the denominator for item-weighted averages.",
+      "formula": "# order_items.id",
+      "base": "order_items",
+      "sql": "SELECT {dimension} COUNT(*) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "decomposition": null,
+      "dimensions": [
+        "browser",
+        "session_channel",
+        "gender",
+        "age_group",
+        "country",
+        "acquisition_channel",
+        "category",
+        "department",
+        "brand",
+        "distribution_center"
+      ],
+      "aggregation_type": "additive",
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "count",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "order_item"
+    },
+    {
+      "name": "paid_items",
+      "description": "Order item count used as the denominator for item-weighted averages.",
+      "formula": "# order_items.id excluding cancelled orders",
+      "base": "order_items",
+      "sql": "SELECT {dimension} COUNT(*) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
       "decomposition": null,
       "dimensions": [
         "browser",
@@ -387,49 +1111,194 @@
         "department",
         "brand",
         "distribution_center"
-      ]
+      ],
+      "aggregation_type": "additive",
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "count",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "order_item"
     },
     {
-      "name": "new_users",
-      "description": "Number of users who signed up.",
-      "formula": "# users.id",
-      "base": "users",
-      "sql": "SELECT {dimension} COUNT(*) AS value FROM users u {joins} WHERE u.created_at >= TIMESTAMP '{start}' AND u.created_at < TIMESTAMP '{end}' {group_by}",
-      "decomposition": null,
+      "base": "order_items",
       "dimensions": [
+        "browser",
+        "session_channel",
         "gender",
         "age_group",
         "country",
-        "acquisition_channel"
-      ]
+        "acquisition_channel",
+        "category",
+        "department",
+        "brand",
+        "distribution_center"
+      ],
+      "name": "cancelled_gmv",
+      "description": "Amount of order items whose snapshot order status is Cancelled.",
+      "formula": "gross_gmv - paid_gmv",
+      "decomposition": null,
+      "aggregation_type": "additive",
+      "sql": "SELECT {dimension} COALESCE(SUM(oi.sale_price) FILTER (WHERE o.status = 'Cancelled'), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "USD",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "order_item"
     },
     {
-      "name": "buyers",
-      "description": "Distinct users with at least one non-cancelled order. Compute over the whole period; do not sum daily values.",
-      "formula": "# orders.user_id, where orders.status ≠ 'Cancelled'",
+      "base": "order_items",
+      "dimensions": [
+        "browser",
+        "session_channel",
+        "gender",
+        "age_group",
+        "country",
+        "acquisition_channel",
+        "customer_type",
+        "category",
+        "department",
+        "brand",
+        "distribution_center"
+      ],
+      "name": "returned_gmv",
+      "description": "Amount returned before observation cutoff for orders created in the window.",
+      "formula": "paid_gmv - net_gmv",
+      "decomposition": null,
+      "aggregation_type": "additive",
+      "sql": "SELECT {dimension} COALESCE(SUM(oi.sale_price) FILTER (WHERE o.status = 'Returned' AND o.returned_at < TIMESTAMP '{analysis_end}'), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "USD",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 14,
+      "base_grain": "order_item"
+    },
+    {
+      "base": "order_items",
+      "dimensions": [
+        "browser",
+        "session_channel",
+        "gender",
+        "age_group",
+        "country",
+        "acquisition_channel",
+        "customer_type",
+        "category",
+        "department",
+        "brand",
+        "distribution_center"
+      ],
+      "name": "paid_cost",
+      "description": "Product catalogue cost of non-cancelled items; snapshot cost, not realized accounting COGS.",
+      "formula": "paid_gmv - gross_margin",
+      "decomposition": null,
+      "aggregation_type": "additive",
+      "sql": "SELECT {dimension} COALESCE(SUM(pc.cost), 0) AS value FROM order_items oi JOIN orders o ON o.order_id = oi.order_id JOIN products pc ON pc.id = oi.product_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "entity_grain": "order_item",
+      "time_column": "o.created_at",
+      "unit": "USD",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "order_item"
+    },
+    {
+      "base": "sessions",
+      "dimensions": [
+        "browser",
+        "session_channel",
+        "visitor_type"
+      ],
+      "name": "converted_sessions",
+      "description": "Sessions with purchase events; includes cancelled/returned transactions and can be affected by tracking loss.",
+      "formula": "sessions * conversion_rate",
+      "decomposition": null,
+      "aggregation_type": "additive",
+      "sql": "SELECT {dimension} COUNT(*) FILTER (WHERE s.converted = 1) AS value FROM (SELECT session_id, ANY_VALUE(user_id) AS user_id, ANY_VALUE(browser) AS browser, ANY_VALUE(traffic_source) AS traffic_source, MIN(created_at) AS start_at, MAX((event_type = 'purchase')::INT) AS converted FROM events GROUP BY session_id) s {joins} WHERE s.start_at >= TIMESTAMP '{start}' AND s.start_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "entity_grain": "session",
+      "time_column": "s.start_at",
+      "unit": "count",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "sum",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "session"
+    },
+    {
       "base": "orders",
-      "sql": "SELECT {dimension} COUNT(DISTINCT o.user_id) AS value FROM orders o {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
-      "decomposition": null,
       "dimensions": [
         "gender",
         "age_group",
         "country",
         "acquisition_channel"
-      ]
-    },
-    {
-      "name": "repeat_purchase_rate",
-      "description": "Share of buyers in the period who placed an order after their first non-cancelled order.",
-      "formula": "(# orders.user_id, where the order is not the user's first non-cancelled order) / buyers",
-      "base": "orders",
-      "sql": "WITH f AS (SELECT user_id, MIN(created_at) AS first_at FROM orders WHERE status <> 'Cancelled' GROUP BY user_id) SELECT {dimension} COUNT(DISTINCT o.user_id) FILTER (WHERE o.created_at > f.first_at) * 1.0 / COUNT(DISTINCT o.user_id) AS value FROM orders o JOIN f ON f.user_id = o.user_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {group_by}",
+      ],
+      "name": "repeat_buyers",
+      "description": "Distinct buyers with an order after their first non-cancelled order; not necessarily acquired before the window.",
+      "formula": "repeat_purchase_rate * buyers",
       "decomposition": null,
-      "dimensions": [
-        "gender",
-        "age_group",
-        "country",
-        "acquisition_channel"
-      ]
+      "aggregation_type": "additive",
+      "sql": "WITH f AS (SELECT user_id, MIN(created_at) AS first_at FROM orders WHERE status <> 'Cancelled' GROUP BY user_id) SELECT {dimension} COUNT(DISTINCT o.user_id) FILTER (WHERE o.created_at > f.first_at) AS value FROM orders o JOIN f ON f.user_id = o.user_id {joins} WHERE o.status <> 'Cancelled' AND o.created_at >= TIMESTAMP '{start}' AND o.created_at < TIMESTAMP '{end}' {filters} {group_by}",
+      "entity_grain": "user",
+      "time_column": "o.created_at",
+      "unit": "count",
+      "numerator_metric": null,
+      "denominator_metric": null,
+      "aggregation": {
+        "over_time": "recompute_distinct",
+        "over_dimensions": "sum_for_exclusive_slices"
+      },
+      "empty_value_policy": "zero",
+      "zero_denominator_policy": "not_applicable",
+      "observation_policy": "snapshot_as_of_analysis_end",
+      "maturity_lag_days": 0,
+      "base_grain": "order"
     }
-  ]
+  ],
+  "schema_version": "2.0",
+  "join_definitions": {
+    "item_session": "LEFT JOIN order_item_sessions ls ON ls.order_item_id = oi.id",
+    "users": "JOIN users u ON u.id = o.user_id",
+    "products": "JOIN products p ON p.id = oi.product_id",
+    "distribution_centers": "JOIN distribution_centers dc ON dc.id = p.distribution_center_id",
+    "first_order": "JOIN (SELECT user_id, MIN(created_at) AS first_at FROM orders WHERE status <> 'Cancelled' GROUP BY user_id) fo ON fo.user_id = o.user_id"
+  }
 }

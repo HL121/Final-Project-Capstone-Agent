@@ -17,7 +17,7 @@ ANALYSIS_END = REGISTRY["analysis_end"]
 
 SQL_PLACEHOLDERS = (
     "Replace {start} and {end} with dates (end exclusive) and {analysis_end} with analysis_end. "
-    "For a total, replace {dimension}, {joins} and {group_by} with nothing. "
+    "For an unfiltered total, replace {dimension}, {joins}, {filters} and {group_by} with nothing. "
     "To split by a dimension, replace {dimension} with '<column> AS dimension_value,', "
     "{joins} with its join and {group_by} with 'GROUP BY 1'."
 )
@@ -57,6 +57,7 @@ def get_metric(metric=None):
             "description": d["description"],
             "column": d[m["base"]]["column"],
             "join": d[m["base"]]["join"],
+            "join_keys": d[m["base"]].get("join_keys", []),
         })
 
     return {
@@ -69,6 +70,14 @@ def get_metric(metric=None):
         "sql_placeholders": SQL_PLACEHOLDERS,
         "dimensions": dimensions,
         "analysis_end": ANALYSIS_END,
+        "aggregation_type": m.get("aggregation_type"),
+        "weight_metric": m.get("weight_metric"),
+        "decomposition_spec": m.get("decomposition_spec"),
+        "decomposition_alternatives": m.get("decomposition_alternatives", []),
+        **{k: m.get(k) for k in ("entity_grain", "base_grain", "time_column", "unit", "numerator_metric",
+                                "denominator_metric", "aggregation", "empty_value_policy",
+                                "zero_denominator_policy", "observation_policy", "maturity_lag_days",
+                                "display_name")},
     }
 
 

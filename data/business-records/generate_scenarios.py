@@ -11,11 +11,15 @@ from pathlib import Path
 import random
 import datetime
 
+import sys
+
 import numpy as np
 import pandas as pd
 from background_records import replace_background
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))
+from MCP.events.public_records import publish  # same ID policy as the Events MCP
 CATALOG_DIR = HERE/'events'
 DEFAULT_RATIOS = {'single_business': .40, 'multi_business': .20,
                   'collection_failure': .15, 'no_anomaly': .15,
@@ -275,8 +279,12 @@ def save_outputs(output, world):
             'Injection measurements are not a complete question-answer benchmark.',
             'Statistical anomaly labels and unique causal contributions are not assigned.',
             'Compare agent answers with final-world data, not the original source.']})
+    # Role-bearing internal IDs (case_*_distractor, background_*) never reach the public file.
+    public_logs, id_map = publish(logs)
     dump(output/'records.json', {'format_version':'4.0', 'visibility':'public_evidence',
-                                 'public_business_events':logs})
+                                 'public_business_events':public_logs})
+    dump(output/'event_id_map.json', {'format_version':'4.0', 'visibility':'evaluation_only',
+                                      'public_to_original':id_map})
 
 
 def main():

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from MCP.metrics.get_metric import ANALYSIS_END
+from .public_records import public_record
 
 DEFAULT_EVENTS = Path(__file__).resolve().parents[2] / "data" / "business-records" / "generated" / "records.json"
 # Set EVENTS_PATH to use another public records file.
@@ -51,7 +52,7 @@ def search_events(start, end, dimension=None, value=None):
         return {"error": "start and end must be dates in YYYY-MM-DD format."}
 
     found = [
-        e for e in EVENTS
+        public_record(e) for e in EVENTS
         if to_time(e["recorded_at"]) < OBSERVED_AT
         and in_range(e, start_time, end_time)
         and in_scope(e, dimension, value)

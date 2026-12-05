@@ -81,7 +81,7 @@ def main():
                          'prior_four_weeks_mean':mean,'prior_four_weeks_std':std,'exploratory_two_std_signal':clear,
                          'warning':'Two-standard-deviation screening with four baseline points is exploratory, not a calibrated statistical test.'})
     configs=config['private_scenario']['events'];affected=[e for e in configs if e['effects']];none=[e for e in configs if not e['effects']]
-    primary_ids={e['event_id'] for e in affected};public_ids={e['event_id'] for e in logs}
+    primary_ids={e['event_id'] for e in affected};public_ids=set(json.load(open(out/'event_id_map.json'))['public_to_original'][e['event_id']] for e in logs)
     metrics=[e['selection_fraction'] for r in config['investigations'] for e in r['effects']]
     summary={'total_public_logs':len(logs),'effect_events_including_hidden':len(affected),
              'public_effect_events':len(primary_ids&public_ids),'hidden_effect_events':len(primary_ids-public_ids),

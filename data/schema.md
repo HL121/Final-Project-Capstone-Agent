@@ -227,3 +227,20 @@ Unmatched rows (under 0.05%) are rows near the snapshot cutoff whose parent row 
 - closest time: the `purchase` event is 0–3 minutes before `order_items.created_at` (exact match in about half of the cases)
 
 This matches 99.96% of purchase sessions one to one (see `data_eda.ipynb` Section 5.3). Session attributes (`browser`, session `traffic_source`, visit location) can therefore be attached to order items, but not to whole orders: the sessions of a multi-item order often differ.
+
+### Derived table: order_item_sessions
+
+Metrics MCP materializes this association once from the cutoff-scoped source views.
+Columns: `order_item_id`, `session_id`, `browser`, `session_channel`,
+`match_gap_seconds`, `match_status`. Both IDs are unique among matched rows.
+
+Only sessions with exactly one purchase event are eligible. Match the same user
+with purchase time between 0 and 180 seconds before the item timestamp. Each session
+chooses its nearest eligible item (tie: item ID); each item retains its nearest
+session (tie: session ID). Collisions are not reassigned. There is no unbounded
+nearest-time fallback. The EDA match rate above describes the original snapshot,
+not a guarantee for the injected/filtered data.
+
+Join via `LEFT JOIN order_item_sessions ls ON ls.order_item_id = oi.id` and
+retain NULL browser/channel for unmatched items. Browser and channel share this
+one join; do not join it twice. This is an inferred association, not a source foreign key.

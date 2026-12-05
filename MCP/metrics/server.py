@@ -34,15 +34,18 @@ def get_metric(metric: str | None = None) -> dict:
 
 
 @server.tool()
-def query_metric(metric: str, start: str, end: str, dimension: str | None = None, grain: str | None = None) -> dict:
+def query_metric(metric: str, start: str, end: str, dimension: str | None = None, grain: str | None = None,
+                 filters: dict[str, list[str | None]] | None = None) -> dict:
     """Compute a metric over [start, end).
 
     dimension: split the result by one of the metric's allowed dimensions (see get_metric).
+    filters: dimension -> list of allowed values (null matches unknown). Values are parameterized.
+    At most two distinct dimensions across filters and grouping. Shared joins are deduplicated.
     grain: 'day' or 'week' to get one row per day or per 7 days counted from start
     (with 'week', end - start must be a multiple of 7 days).
     Returns rows of {date, dimension_value, value} and a query_id that identifies this result.
     """
-    return _query_metric.query_metric(metric, start, end, dimension, grain)
+    return _query_metric.query_metric(metric, start, end, dimension, grain, filters)
 
 
 @server.tool()
@@ -60,7 +63,8 @@ def detect_anomaly(metric: str, start: str, end: str) -> dict:
 def run_sql(sql: str, limit: int = 1000) -> dict:
     """Run one read-only SELECT statement (DuckDB SQL) and return at most `limit` rows (max 1000).
 
-    Tables: orders, order_items, products, users, events, inventory_items, distribution_centers.
+    Tables: orders, order_items, products, users, events, inventory_items, distribution_centers;
+    derived order_item_sessions provides bounded one-to-one purchase-session/item associations.
     Use this only when query_metric cannot answer the question; reuse the metric SQL from get_metric
     so numbers match the defined metrics. Returns columns, rows, truncated and a query_id.
     """

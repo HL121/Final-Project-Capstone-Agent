@@ -31,7 +31,8 @@ uv run python data/business-records/generate_scenarios.py \
 
 ## Output
 
-- `records.json`: public business-event logs only. No seeds, selected IDs, design types or numeric answers are exposed.
+- `records.json`: public business-event logs only. No seeds, selected IDs, design types or numeric answers are exposed. Event IDs are role-free (`event_<16 hex>`, see `MCP/events/public_records.py`) and `source_ref` is `<source>:<event_id>`.
+- `event_id_map.json`: evaluation-only mapping from public event IDs to the internal IDs used in `ground_truth.json` and `simulation_config.json`. Never serve it to the agent.
 - `ground_truth.json`: evaluation-only final-world measurements and ordered marginal impacts for all investigation windows.
 - `simulation_config.json`: private generation settings, selected units, mechanism configuration and dataset table paths.
 - Modified `orders.parquet` and `order_items.parquet` are stored directly in the output directory; modified events are stored as `events/<year>.parquet`, partitioned like `data/base/events`. Unchanged tables reference `data/base`.

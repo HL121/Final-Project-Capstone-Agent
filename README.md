@@ -62,7 +62,7 @@ Query 负责取数，Attribution 负责找原因，Report 负责写成报告。Q
 | Agent | `get_metric` | `query_metric` | `run_sql` | `detect_anomaly` |
 |---|---|---|---|---|
 | Query Agent | 问题涉及已定义的指标时，先查口径再写 SQL | 不用 | 执行自己写的 SQL | 不用 |
-| Attribution Agent | 每拆一层查一次，拿到可拆的因子和允许的维度 | 取各因子、各切片的数 | 不直接用；registry 以外的数交给 Query Agent | 第一步确认异常 |
+| Attribution Agent | 每拆一层查一次，拿到可拆的因子和允许的维度 | 取各因子、各切片的数 | 不直接用；registry 以外的数后续交给 Query Agent | 旧版仅支持 7 天；新版通过 query_metric 检查 |
 | Report Agent | 不用 | 不用 | 不用 | 不用 |
 
 Report Agent 不调用 Metrics MCP，只读 Query 和 Attribution 的输出，所以报告里不会出现新算的数字。
@@ -72,7 +72,7 @@ Report Agent 不调用 Metrics MCP，只读 Query 和 Attribution 的输出，�
 | 工具 | 输入 | 作用 |
 |---|---|---|
 | `get_metric` | `metric`（可选） | 不传：列出全部指标和一句话描述。传指标名：返回描述、公式、拆解（`decomposition`）、因子（`factors`）、SQL 模板及占位符说明、允许的维度（含 column 和 join） |
-| `query_metric` | `metric, start, end, dimension=None, grain=None` | 按 registry 拼 SQL 并执行，时间为 `[start, end)`。`dimension` 按维度切片；`grain` 为 `day` 或 `week`（从 `start` 起每 7 天一段，天数须为 7 的倍数）。返回 `rows: [{date, dimension_value, value}]` |
+| `query_metric` | `metric, start, end, dimension=None, grain=None, filters=None` | 按 registry 拼 SQL 并执行，时间为 `[start, end)`。`dimension` 按维度切片；`filters` 按允许维度筛选（筛选与分组合计最多两个维度，值参数化、JOIN 去重）；`grain` 为 `day` 或 `week`（从 `start` 起每 7 天一段，天数须为 7 的倍数）。返回 `rows: [{date, dimension_value, value}]` |
 | `run_sql` | `sql, limit=1000` | 执行一条只读 SELECT，最多返回 1000 行，超时 30 秒。返回 `columns`、`rows`、`truncated` |
 | `detect_anomaly` | `metric, start, end`（正好 7 天） | 本周值对比前 4 周的周均值得到变化率，再与过去 12 周的变化率比较：`score = (变化率 − 平时均值) / 平时标准差`，score 的绝对值 ≥ 3 为异常 |
 
@@ -90,14 +90,14 @@ server.streamable_http_app()                      # HTTP，在 app.py 中挂载�
 
 - 除 `get_metric` 外，每次调用都返回 `query_id`；SQL、参数和结果记录在内存（`QUERY_LOG`）和 `logs/queries.jsonl` 中。
 - 参数有误时返回 `{"error": "..."}`，说明哪里不对以及可用的取值，不会抛异常。
-- 数据库只能读取 7 张表的 parquet 文件，不能读其他文件、安装扩展或修改配置。
+- 数据库只能读取 7 张表的 parquet 文件，内部额外构建只读查询可用的 `order_item_sessions` 派生映射；不能读其他文件、安装扩展或修改配置。该映射限制购买时间在商品时间前 0—180 秒，确定性一对一匹配，未匹配项保留 unknown。
 - 环境变量：`METRIC_REGISTRY_PATH` 切换 registry；`METRICS_DATA_DIR` 指向存放改动过的表的目录（例如注入异常后的 `data/business-records/generated`），该目录中有的表用它的版本，没有的表用 `data/base/` 的。数据库只允许读取这些表的 parquet 文件，同一目录下的 `ground_truth.json` 等文件无法读取。文件必须是真实文件，不能是符号链接。
 - 用的是 MCP Python SDK 2.x（`from mcp.server.mcpserver import MCPServer`），不是 1.x 的 `FastMCP`。
 - **开发和部署时使用注入后的数据**：不设置 `METRICS_DATA_DIR` 时读的是原始数据，没有注入的异常。在 `.env` 和 Cloud Run 中设置 `METRICS_DATA_DIR=data/business-records/generated`。
 
 **开发 agent 时的注意事项**
 
-1. **和基线比较时，与 `detect_anomaly` 使用同一种算法。** 基线是前 4 周各自周值的平均，而不是前 28 天的整体值：调用 `query_metric(..., grain="week")` 取 5 周，最后一周为本周，前 4 周取平均为基线。拆解因子、下钻切片、计算贡献都按这个口径，否则同一个指标的变化率会和 `detect_anomaly` 对不上（可加指标会差 4 倍，比率指标也会有偏差）。
+1. **异常检查、拆解和下钻必须使用同一组基线窗口。** Attribution 支持任意正天数窗口（历史数据须覆盖所选基线），自动选择四个等长、星期对齐且互不重叠的历史窗口，逐窗计算后取均值；用户指定等长历史周期时优先使用。它不调用旧版仅支持 7 天的 `detect_anomaly`，score 的统计口径也不同。详见 [Attribution 说明](agent/attribution_agent/README.md)。
 2. **`is_anomaly` 的阈值 3 是给巡检用的。** 用户主动提问时，即使 `|score| < 3` 也可以继续归因，但要在报告中写明 score，说明变化是否超出平时的波动范围。
 3. **时间范围。** 数据截止到 `2026-11-26`（不含），`end` 不能超过它；`net_gmv` 和 `return_rate` 在最后 14 天内不完整，不要用于判断异常。
 4. **派生数字要能追溯。** 变化率、贡献度等由代码根据查询结果计算，并带上来源 `query_id`；LLM 不自己算数字。
@@ -123,7 +123,7 @@ server.streamable_http_app()                      # HTTP，在 app.py 中挂载�
 - 启动方式与 Metrics MCP 相同：`python -m MCP.events.server`。
 - Events MCP 只读取 `records.json`；`ground_truth.json`、`simulation_config.json` 等文件只用于评估，agent 无法访问。
 - 大部分事件是例行变更或干扰事件，没有实际影响。Attribution 要结合下钻结果判断：时间和范围吻合只是候选原因，不等于因果。
-- **待修正**：目前的 `event_id` 和 `source_ref` 带有事件角色（如 `case_020_distractor`、`background_021`），agent 能据此猜出答案。正式评估和调 Attribution prompt 之前，需要在生成数据时改成无含义的编号，角色只记在 `ground_truth.json` 中。
+- `event_id` 是无角色含义的稳定编号（`event_<16 位十六进制>`），`source_ref` 为 `<source>:<event_id>`。规则统一在 `MCP/events/public_records.py`：生成脚本写 `records.json` 和 Events MCP 返回结果都用它。原始编号映射只写在评估侧的 `event_id_map.json`，角色仍在 `simulation_config.json` / `ground_truth.json`。
 
 **工具层后续待做**
 
@@ -196,21 +196,17 @@ uv run --no-dev python -m agent.query_agent.query "2026年11月19日至25日，�
 
 **2. Attribution Agent：解释一个指标为什么变化**
 
-- **负责**：找出变化的原因。
-- **流程**：
-  1. 用 `detect_anomaly` 确认确实异常；
-  2. 用 `get_metric` 拿到 `decomposition`，用 `query_metric` 取各因子的数，找出变化最大的因子，比如 GMV 拆到转化率；
-  3. 用 `get_metric` 拿到该因子允许的维度，用 `query_metric` 逐个维度下钻，计算各切片的贡献，比如找到 Safari；比率指标的变化要拆成率效应和结构效应；
-  4. 用 Events MCP 的 `search_events` 查同一时间段、同一切片的业务事件，比如 Safari 版本发布。
-
-  下一步拆什么、切哪个维度，根据上一步的结果决定。
-- **取数**：直接调用 `query_metric`；只有需要 registry 以外的数时，才请 Query Agent 写临时 SQL。查事件用 `search_events`。
-- **输入**：一个归因任务，包括指标、当前周期和基线周期。Phase 2 先用手写的 JSON 测试。
-- **输出**：
-  - 拆解和下钻的路径；
-  - 根因：指标、维度、切片、贡献，以及关联的事件；
-  - 已排除的原因；
-  - 全部 `query_id`。
+- **入口**：`await run_attribution({"metric": "paid_gmv", "start": "2026-10-12", "end": "2026-10-15"})`，从 `agent.attribution_agent` 导入。
+- **输入**：指标、UTC `[start, end)`；可选指定等长历史 `baseline`、`trigger` 和 `max_steps`。
+- **四步**：
+  1. 根据窗口长度选择基线，使用历史窗口水平的均值和标准差做启发式异常检查；四个参考窗口不足以构成校准后的显著性检验。
+  2. 按 registry 的严格交易公式拆解：正值乘积用对数法，含零/负值乘积用路径积分，加减式用差值，比率用分子分母路径积分；逐历史窗口比较后平均。近似流量公式保留为单独的诊断路径。
+  3. Agent 选择允许的维度；Python 计算切片变化贡献，对比率和均值区分组内变化与结构变化。支持在第一层切片内选另一个维度下钻，代码限制最多两层；筛选同步作用于基线、分母、总量和事件趋势。
+  4. 对已定位的切片检索公开事件，并取日级趋势及分母样本量，形成候选事件关联。
+- **输出**：`AttributionResult`，含 anomaly、path、root_causes、event_searches、limitations 和 query_ids；最终数字由代码附加，模型只选择证据和解释。
+- **边界**：最多两层交叉下钻，不做趋势预测或因果确认；零/负值使用不依赖对数的方法，未定义的比率优先改走加减式（如有），不伪造分母为零时的比率。单个显式基线不能确定异常性。异常 score 公式与阈值保持不变，但判断改为 ANOMALOUS / NORMAL / INCONCLUSIVE：样本不足、标准差为零或基线不可靠时，只报告可计算的变化，不强行判断；巡检仅在 ANOMALOUS 时进入模型归因。未完成调查返回 inconclusive；模型/工具故障保留已取得的证据。
+- **运行**：`uv run --no-dev python -m agent.attribution_agent.attribution paid_gmv 2026-10-12 2026-10-15`。
+- **文件分工、方法和限制**：见 [Attribution Agent README](agent/attribution_agent/README.md)。
 
 **3. Report Agent：把结果写成报告**
 
