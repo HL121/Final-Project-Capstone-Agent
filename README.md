@@ -194,6 +194,8 @@ uv run --no-dev python -m agent.query_agent.query "2026年11月19日至25日，�
 
 在异步代码中使用 `from agent.query_agent.query import run_query`，调用 `await run_query(question)` 得到 Pydantic `QueryResult`。`ok` 和 `partial` 提供实际执行的 `sql`、`query_id`、`columns`、`rows` 和 `row_count`。如果仍超过工具的行数上限，返回 `partial` 和 `truncated: true`。其他状态包括 `needs_clarification`（需要澄清）、`unsupported`（超出取数范围）和 `error`（执行失败），具体说明见 `message`。
 
+查询结果的列名应唯一，便于报告按列生成图表和核验证据。按购买会话浏览器或渠道筛选交易指标时，Query 沿用 registry 定义的 `order_item_sessions` 关联和维度表达式。
+
 **2. Attribution Agent：解释一个指标为什么变化**
 
 - **入口**：`await run_attribution({"metric": "paid_gmv", "start": "2026-10-12", "end": "2026-10-15"})`，从 `agent.attribution_agent` 导入。
@@ -218,6 +220,27 @@ uv run --no-dev python -m agent.query_agent.query "2026年11月19日至25日，�
   4. 写已排除的原因和行动建议。
 - **输入**：Attribution 的归因结果，或 Query 的结果表。
 - **输出**：一份结构化的报告（JSON），由前端渲染。Phase 3 由 Critic 对照 `query_id` 逐个核对报告里的数字。
+
+### Phase 3 · Planner 编排
+
+`from agent.planner import run_planner` 是统一入口。用户问题用 `await run_planner(question)`，巡检脚本生成的 `detect_anomaly` 结果用 `await run_planner(anomaly=payload)`。
+
+| 输入 | Planner 调用顺序 |
+|---|---|
+| 指标问数、排名、趋势、变化幅度 | Query。用户要求报告或图表时，继续执行 Report 和 Critic。 |
+| 用户询问指标变化原因 | Attribution → Report → Critic。明确只要原始分析时，在 Attribution 阶段交付结果。 |
+| 巡检检测到异常 | 以 `trigger="patrol"` 进入 Attribution。原扫描证据保存在 `anomaly_signal`，归因复核正常时返回 `no_anomaly`。 |
+
+用户归因可指定单日或多日，时间范围统一使用 UTC `[start, end)`。默认由 Attribution 选择四个对齐星期、等长且互不重叠的历史窗口。指定历史基线时，Planner 检查它与调查区间等长且无重叠。巡检输入沿用 `detect_anomaly` 的七天窗口，扫描分数和 Attribution 的复核分数各有自己的出处。
+
+Planner 将 Query 的 SQL、原始结果行及 `query_id`，或 Attribution 的原生结果，交给 `generate_checked_report`。该入口负责报告生成、数字审计和有限次修订。`PlannerResult` 提供请求 ID、阶段、结果状态、上游证据和报告。报告阶段出错时，已经取得的 Query 或 Attribution 结果仍可读取。复杂路由与 Query 使用同一套 Vertex AI 配置。
+
+```bash
+uv run --no-dev python -m agent.planner "最近 7 天，支付 GMV 最高的 5 个品类是什么？"
+uv run --no-dev python -m agent.planner "2026年10月12日至14日，为什么支付 GMV 下降？请生成报告。"
+uv run --no-dev python -m agent.planner --anomaly-json anomaly.json
+uv run --no-dev python -m unittest discover -s tests
+```
 
 ### Phase 3：Critic 核验报告
 

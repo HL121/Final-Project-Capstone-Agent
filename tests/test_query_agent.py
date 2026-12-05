@@ -99,6 +99,22 @@ class QueryAgentTests(IsolatedAsyncioTestCase):
         self.assertFalse(answer.query_id)
         self.assertEqual(answer.rows, [])
 
+    async def test_duplicate_column_names_are_repaired_before_reporting(self):
+        ambiguous_sql = "SELECT p.category AS value, COUNT(*) AS Value FROM products p GROUP BY 1"
+        fixed_sql = "SELECT p.category AS category, COUNT(*) AS product_count FROM products p GROUP BY 1"
+        duplicate = {**result_payload("query_ambiguous"), "columns": ["value", "Value"]}
+        fixed = {**result_payload("query_fixed"), "columns": ["category", "product_count"]}
+        make_plan = AsyncMock(side_effect=[query_plan(ambiguous_sql), query_plan(fixed_sql)])
+        execute_sql = AsyncMock(side_effect=[duplicate, fixed])
+
+        answer = await _answer_question("Count products by category.", make_plan, execute_sql)
+
+        self.assertEqual(answer.status, "ok")
+        self.assertEqual(answer.query_id, "query_fixed")
+        self.assertEqual(answer.sql, fixed_sql)
+        self.assertEqual(answer.columns, ["category", "product_count"])
+        self.assertIn("distinct, nonempty alias", make_plan.await_args.args[1][0])
+
     async def test_mcp_transport_failure_is_not_given_to_the_planner_as_a_sql_error(self):
         make_plan = AsyncMock(return_value=query_plan())
         execute_sql = AsyncMock(side_effect=ConnectionError("Metrics MCP subprocess exited"))
@@ -245,6 +261,66 @@ class QueryAgentIntegrationTests(TestCase):
         self.assertEqual(answer.row_count, 5)
         self.assertEqual(len(answer.rows), 5)
         self.assertFalse(answer.truncated)
+
+    def test_filtered_query_matches_registry_and_supplies_report_evidence(self):
+        question = "Report paid GMV by browser for Organic sessions from November 19 to 25, 2026."
+        standard_rows = []
+
+        async def plan_using_registry(agent, *_args, **_kwargs):
+            server = agent.mcp_servers[0]
+            metric = _tool_payload(await server.call_tool("get_metric", {"metric": "paid_gmv"}))
+            dimensions = {dim["name"]: dim for dim in metric["dimensions"]}
+            browser = dimensions["browser"]
+            channel = dimensions["session_channel"]
+            self.assertEqual(browser["join_keys"], channel["join_keys"])
+            comparison = _tool_payload(await server.call_tool("query_metric", {
+                "metric": "paid_gmv",
+                "start": "2026-11-19",
+                "end": "2026-11-26",
+                "dimension": "browser",
+                "filters": {"session_channel": ["Organic"]},
+            }))
+            standard_rows.extend(comparison["rows"])
+            sql = metric["sql"].format(
+                start="2026-11-19", end="2026-11-26", analysis_end=metric["analysis_end"],
+                dimension=f"{browser['column']} AS browser,", joins=browser["join"],
+                filters=f"AND {channel['column']} = 'Organic'", group_by="GROUP BY 1",
+            ).replace("AS value", "AS paid_gmv")
+            return SimpleNamespace(final_output_as=lambda *_args, **_kwargs: query_plan(sql))
+
+        with (
+            patch.dict(os.environ, {**METRICS_ENV, "LITELLM_LOCAL_MODEL_COST_MAP": "True"}),
+            patch("agent.query_agent.query.Runner.run", side_effect=plan_using_registry),
+        ):
+            answer = asyncio.run(run_query(question))
+            from agent.critic_agent.critic import audit_numbers
+            from agent.report_agent.report_agent import check_input
+            from agent.report_agent.validate import data_blocks
+
+        self.assertEqual(answer.status, "ok", answer.message)
+        self.assertEqual(answer.sql.count("JOIN order_item_sessions"), 1)
+        self.assertEqual(answer.columns, ["browser", "paid_gmv"])
+        self.assertGreater(answer.row_count, 1)
+        actual = dict(answer.rows)
+        expected = {row["dimension_value"]: row["value"] for row in standard_rows}
+        self.assertEqual(actual.keys(), expected.keys())
+        for browser, value in expected.items():
+            self.assertAlmostEqual(actual[browser], value, delta=1e-6)
+
+        report_input = check_input({
+            "request_id": "req_query_test", "trigger": "user", "user_question": question,
+            "results": [{"source": "query", "result_id": answer.query_id,
+                         "question": question, **answer.model_dump(mode="json")}],
+        })
+        table = data_blocks(report_input)[(answer.query_id, "table", None)]
+        self.assertEqual(table["query_ids"], [answer.query_id])
+        self.assertEqual(table["records"][0], dict(zip(answer.columns, answer.rows[0])))
+        value = answer.rows[0][1]
+        statement = {"numbers": [{"value": value, "display": str(value), "query_id": answer.query_id}]}
+        counts, issues = audit_numbers({"overview": {"key_takeaways": [statement]},
+                                        "sections": [], "recommendations": []}, report_input)
+        self.assertEqual(issues, [])
+        self.assertEqual(counts["in_query_log"], 1)
 
 
 class MetricsCutoffTests(TestCase):
