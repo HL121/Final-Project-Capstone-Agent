@@ -319,14 +319,20 @@ the frontend.
 """
 
 
-def repair_message(original: str, draft_json: str, errors: list[str]) -> str:
-    """Second attempt: the same input, the previous draft and what failed the checks."""
+def repair_message(original: str, draft_json: str, errors: list[str],
+                   heading: str = "It failed these automatic checks") -> str:
+    """Another attempt: the same input, the previous draft and the problems found in it."""
     problems = "\n".join(f"- {e}" for e in errors)
     return (
         f"{original}\n\n## Your previous draft\n{draft_json}\n\n"
-        f"## It failed these automatic checks\n{problems}\n\n"
+        f"## {heading}\n{problems}\n\n"
         "Return the full corrected draft. Fix every problem; keep everything else."
     )
+
+
+REVIEW_HEADING = ("A reviewer checked the finished report against the evidence and found these "
+                  "problems. Where a statement has no support in the input, remove it or state "
+                  "the uncertainty instead of rewording it")
 
 
 # --------------------------------------------------------------------------- input check
@@ -409,18 +415,24 @@ async def generate_report(inp: dict, model_name: str = MODEL_NAME) -> dict[str, 
     return build_report(inp, draft, quality, usage)
 
 
-async def write_draft(inp: dict, model_name: str = MODEL_NAME):
+async def write_draft(inp: dict, model_name: str = MODEL_NAME,
+                      revision: tuple["ReportDraft", list[str]] | None = None):
     """LLM draft + checks + at most MAX_REPAIRS repair rounds.
 
-    Returns (draft, quality dict, usage dict). quality keeps the issues that were
-    repaired, so a report that needed repairs can still be reviewed.
+    revision = (previous draft, reviewer issues) rewrites that draft instead of starting
+    from scratch; the Critic uses it. Returns (draft, quality dict, usage dict). quality
+    keeps the issues that were repaired, so a report that needed repairs can be reviewed.
     """
     agent = build_report_agent(model_name)
     message = json.dumps({"report_input": inp, "chart_data_blocks": describe_blocks(inp),
                           "glossary": glossary()}, ensure_ascii=False, default=str)
 
     usage = UsageTotals(model_name)
-    result = await Runner.run(agent, message)
+    first = message
+    if revision:
+        previous, issues = revision
+        first = repair_message(message, previous.model_dump_json(), issues, REVIEW_HEADING)
+    result = await Runner.run(agent, first)
     usage.add(result.context_wrapper.usage)
     draft: ReportDraft = result.final_output
     errors = validate_draft(draft, inp)
