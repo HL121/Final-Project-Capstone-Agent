@@ -219,6 +219,22 @@ uv run --no-dev python -m agent.query_agent.query "2026年11月19日至25日，�
 - **输入**：Attribution 的归因结果，或 Query 的结果表。
 - **输出**：一份结构化的报告（JSON），由前端渲染。Phase 3 由 Critic 对照 `query_id` 逐个核对报告里的数字。
 
+### Phase 3：Critic 核验报告
+
+Report Agent 是 Generator，负责写报告；Critic 负责在报告交给用户之前，对照原始证据核对报告，不通过就退回 Report Agent 重写。Critic 不向用户输出内容，结果记录在报告的 `quality.critic` 中。
+
+```
+Query / Attribution 结果 → Report 写报告 → Critic 核验 ─ 通过 → 交付报告
+                                              └ 严重问题 → 退回 Report 重写（最多 1 轮）→ 再核验
+```
+
+- **入口**：`await generate_checked_report(report_input)`，从 `agent.critic_agent` 导入；完整执行"Report 写报告 → Critic 核验 → 必要时重写"。只核验已有报告时用 `critique(report_input, report)`。
+- **两层核验**：
+  1. **数字审计（代码）**：报告中每个数字按其 `query_id` 追溯来源，先查 Metrics MCP 的查询日志 `logs/queries.jsonl`，再查 Attribution 的计算结果；两处都找不到即为严重问题，并统计数字幻觉率。
+  2. **结论审查（模型）**：逐句检查方向、比较、因果表述、贡献范围、状态（如未超阈值不得称为异常或正常）、证据支持和遗漏，每个问题须指明证据在输入中的位置。
+- **重试**：只有严重问题（blocker）才退回 Report Agent，最多重写 1 轮；仍未解决的，报告照常输出，并在 Limitations 或数据说明中以业务语言提示"部分结论未能完全核实"。轻微问题只记录。
+- **边界**：只审查模型撰写的内容（标题、结论、发现、局限、KPI、图表说明、建议），不审查代码生成的表头、数据说明和附录；派生数字（贡献、异常分数）以 Attribution 的代码结果为准，不重新计算。
+
 
 ------------------------------------------------------------------------------------
 
