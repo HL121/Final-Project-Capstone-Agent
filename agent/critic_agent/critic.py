@@ -34,6 +34,7 @@ from agent.report_agent.report_agent import (
     check_input,
     write_draft,
 )
+from agent.usage import merge_usage
 from agent.report_agent.validate import is_number, matches, value_index
 
 CRITIC_MODEL = os.environ.get("CRITIC_MODEL", MODEL_NAME)
@@ -270,15 +271,6 @@ def flag_unresolved(report: dict, issues: list[dict]) -> None:
             section["caveats"].append({"text": SECTION_FLAG, "rendered": SECTION_FLAG, "numbers": []})
     if flag_report:
         report["data_notes"]["notes"].insert(0, REPORT_FLAG)
-
-
-def merge_usage(parts: list[dict]) -> dict[str, Any]:
-    total: dict[str, Any] = {"models": sorted({p["model"] for p in parts if p.get("model")})}
-    for key in ("llm_calls", "input_tokens", "cached_input_tokens", "output_tokens", "reasoning_tokens"):
-        total[key] = sum(p.get(key) or 0 for p in parts)
-    costs = [p.get("cost_usd") for p in parts]
-    total["cost_usd"] = round(sum(costs), 6) if all(c is not None for c in costs) else None
-    return total
 
 
 # --------------------------------------------------------------------------- entry point

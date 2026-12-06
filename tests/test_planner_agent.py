@@ -3,7 +3,8 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
 
 from agent.attribution_agent import AttributionResult, Period
-from agent.planner import RouteDecision, run_planner
+from agent.planner_agent.planner import RouteDecision, run_planner
+from agent.planner_agent.planner_routing import SplitDecision
 from agent.query_agent.query import QueryResult
 
 
@@ -25,23 +26,6 @@ def query_result(**changes):
             **changes,
         }
     )
-
-
-def anomaly_payload(**changes):
-    return {
-        "metric": "paid_gmv",
-        "start": START.isoformat(),
-        "end": END.isoformat(),
-        "query_id": "q_12345678",
-        "current_value": 80.0,
-        "baseline_value": 100.0,
-        "change_pct": -0.2,
-        "normal_change_pct": 0.02,
-        "normal_sd": 0.04,
-        "score": -5.5,
-        "is_anomaly": True,
-        **changes,
-    }
 
 
 def route_to(intent, **decision):
@@ -140,8 +124,8 @@ class PlannerQueryTests(IsolatedAsyncioTestCase):
         self.assertEqual(handoff["request_id"], answer.request_id)
         self.assertEqual(handoff["trigger"], "user")
         self.assertEqual(handoff["user_question"], QUERY_QUESTION)
-        self.assertEqual(handoff["results"], [{**evidence.model_dump(), "source": "query", "result_id": "query_1",
-                                                "question": QUERY_QUESTION}])
+        self.assertEqual(handoff["results"], [{**evidence.model_dump(exclude={"usage"}), "source": "query",
+                                                "result_id": "query_1", "question": QUERY_QUESTION}])
 
     async def test_unresolved_critic_keeps_report_and_query_with_partial_status(self):
         evidence = query_result()
@@ -156,6 +140,35 @@ class PlannerQueryTests(IsolatedAsyncioTestCase):
         self.assertEqual(answer.query, evidence)
         self.assertEqual(answer.query_ids, [evidence.query_id])
         self.assertEqual(answer.report, rendered)
+
+    async def test_usage_is_summed_over_router_query_and_report(self):
+        model = "vertex_ai/gemini-3.5-flash"
+        evidence = query_result(usage={"model": model, "llm_calls": 2, "input_tokens": 1000, "output_tokens": 100,
+                                       "cost_usd": 0.0024})
+        rendered = {"title": "Paid GMV", "usage": {"models": [model], "llm_calls": 3, "input_tokens": 2000,
+                                                   "output_tokens": 300, "cost_usd": 0.0057}}
+        route = route_to("query", report_requested=True,
+                         usage={"model": model, "llm_calls": 1, "input_tokens": 100, "output_tokens": 10,
+                                "cost_usd": 0.00024})
+        answer = await run_planner(QUERY_QUESTION, query=AsyncMock(return_value=evidence),
+                                   report=AsyncMock(return_value=rendered), route=route)
+
+        self.assertEqual(list(answer.usage["by_stage"]), ["router", "query", "report"])
+        total = answer.usage["total"]
+        self.assertEqual((total["llm_calls"], total["input_tokens"], total["output_tokens"]), (6, 3100, 410))
+        self.assertAlmostEqual(total["cost_usd"], 0.00834)
+        self.assertEqual(total["models"], [model])
+
+    async def test_attribution_usage_counts_toward_the_total(self):
+        findings = attribution_result(usage={"model": "vertex_ai/gemini-3.5-flash", "requests": 4,
+                                             "input_tokens": 1000, "output_tokens": 100})
+        result = await run_planner(ATTRIBUTION_QUESTION, attribution=AsyncMock(return_value=findings),
+                                   route=attribution_route(report_declined=True))
+
+        stage = result.usage["by_stage"]["attribution"]
+        self.assertEqual(stage["llm_calls"], 4)
+        self.assertAlmostEqual(stage["cost_usd"], 1000 * 1.5e-06 + 100 * 9e-06)
+        self.assertEqual(result.usage["total"]["llm_calls"], 4)
 
     async def test_malformed_query_evidence_cannot_reach_report(self):
         for evidence in (query_result(query_id=None), query_result(rows=[[120.5, 10]])):
@@ -223,48 +236,6 @@ class PlannerAttributionTests(IsolatedAsyncioTestCase):
         self.assertEqual(result.attribution_task.baseline, Period(start=date(2026, 11, 12), end=START))
         analyze.assert_awaited_once_with(result.attribution_task)
 
-    async def test_alert_skips_user_routing_and_retains_detector_evidence(self):
-        payload = anomaly_payload()
-        query, route = AsyncMock(), AsyncMock()
-        attribution = AsyncMock(return_value=attribution_result())
-        report = AsyncMock(return_value={"title": "Attribution"})
-        result = await run_planner(anomaly=payload, query=query, attribution=attribution, report=report, route=route)
-
-        self.assertEqual(result.status, "ok")
-        self.assertEqual(result.stage, "report")
-        self.assertCountEqual(result.query_ids, [payload["query_id"], "q_98765432"])
-        task = result.attribution_task
-        self.assertEqual((task.start, task.end, task.trigger), (START, END, "patrol"))
-        self.assertIsNone(task.baseline)
-        self.assertEqual(result.anomaly_signal.query_id, payload["query_id"])
-        self.assertEqual(result.anomaly_signal.score, payload["score"])
-        self.assertEqual(report.await_args.args[0]["trigger"], "patrol")
-        self.assertNotIn(payload["query_id"], report.await_args.args[0]["results"][0]["query_ids"])
-        query.assert_not_awaited()
-        route.assert_not_awaited()
-        attribution.assert_awaited_once()
-
-    async def test_patrol_recheck_can_close_alert_without_report(self):
-        report = AsyncMock()
-        findings = attribution_result(status="no_anomaly", anomaly={"state": "NORMAL", "query_id": "q_98765432"})
-        result = await run_planner(anomaly=anomaly_payload(), attribution=AsyncMock(return_value=findings), report=report)
-
-        self.assertEqual(result.status, "no_anomaly")
-        self.assertTrue(result.anomaly_signal.is_anomaly)
-        self.assertEqual(result.attribution, findings)
-        report.assert_not_awaited()
-
-    async def test_non_anomalous_signal_stops_without_dispatch(self):
-        payload = anomaly_payload(is_anomaly=False, current_value=100.0, change_pct=0.0, score=-0.5)
-        query, attribution, report, route = AsyncMock(), AsyncMock(), AsyncMock(), AsyncMock()
-        result = await run_planner(anomaly=payload, query=query, attribution=attribution, report=report, route=route)
-
-        self.assertEqual(result.status, "skipped")
-        query.assert_not_awaited()
-        attribution.assert_not_awaited()
-        report.assert_not_awaited()
-        route.assert_not_awaited()
-
     async def test_invalid_attribution_window_or_immature_metric_stops_before_dispatch(self):
         for route in (
             attribution_route(start=END),
@@ -279,21 +250,6 @@ class PlannerAttributionTests(IsolatedAsyncioTestCase):
                 self.assertIn(result.status, {"needs_clarification", "unsupported", "error"})
                 self.assertEqual(result.query_ids, [])
                 attribution.assert_not_awaited()
-
-    async def test_invalid_scanner_payload_stops_before_any_backend(self):
-        for payload in (
-            anomaly_payload(query_id=""),
-            anomaly_payload(end="2026-11-30"),
-            anomaly_payload(metric="net_gmv"),
-        ):
-            with self.subTest(payload=payload):
-                query, attribution, route = AsyncMock(), AsyncMock(), AsyncMock()
-                result = await run_planner(anomaly=payload, query=query, attribution=attribution, route=route)
-
-                self.assertIn(result.status, {"needs_clarification", "unsupported", "error"})
-                query.assert_not_awaited()
-                attribution.assert_not_awaited()
-                route.assert_not_awaited()
 
     async def test_report_failure_preserves_the_completed_attribution(self):
         findings = attribution_result(status="inconclusive", limitations=["Thin evidence"])
@@ -342,3 +298,95 @@ class PlannerAttributionTests(IsolatedAsyncioTestCase):
                 self.assertEqual(result.stage, "attribution")
                 self.assertLessEqual(set(result.query_ids), set(findings.query_ids))
                 report.assert_not_awaited()
+
+
+COMPOUND_QUESTION = "2026年11月19日至25日，支付 GMV 是多少，为什么下降了？请生成报告。"
+PART_QUERY = "2026年11月19日至25日，支付 GMV 是多少？"
+PART_WHY = "2026年11月19日至25日，支付 GMV 为什么下降了？"
+
+
+def split_into(*parts, usage=None):
+    return AsyncMock(return_value=SplitDecision(parts=list(parts), usage=usage or {}))
+
+
+def route_by_question(decisions):
+    return AsyncMock(side_effect=lambda question, **_kwargs: decisions[question])
+
+
+class PlannerCompoundTests(IsolatedAsyncioTestCase):
+    async def test_each_part_runs_and_one_report_covers_all_of_them(self):
+        evidence, findings = query_result(), attribution_result()
+        query, analyze = AsyncMock(return_value=evidence), AsyncMock(return_value=findings)
+        report = AsyncMock(return_value={"title": "Paid GMV"})
+        route = route_by_question({
+            PART_QUERY: RouteDecision(intent="query"),
+            PART_WHY: RouteDecision(intent="attribution", metric="paid_gmv", start=START, end=END),
+        })
+        split_usage = {"model": "vertex_ai/gemini-3.5-flash", "llm_calls": 1, "input_tokens": 100,
+                       "output_tokens": 10, "cost_usd": 0.00024}
+        result = await run_planner(COMPOUND_QUESTION, query=query, attribution=analyze, report=report, route=route,
+                                   split=split_into(PART_QUERY, PART_WHY, usage=split_usage))
+
+        self.assertEqual((result.intent, result.status, result.stage), ("compound", "ok", "report"))
+        self.assertEqual([part.intent for part in result.parts], ["query", "attribution"])
+        self.assertEqual([part.question for part in result.parts], [PART_QUERY, PART_WHY])
+        self.assertCountEqual(result.query_ids, [evidence.query_id, *findings.query_ids])
+        query.assert_awaited_once_with(PART_QUERY)
+        analyze.assert_awaited_once()
+        report.assert_awaited_once()
+        handoff = report.await_args.args[0]
+        self.assertEqual(handoff["user_question"], COMPOUND_QUESTION)
+        self.assertEqual(handoff["results"], [
+            {**evidence.model_dump(exclude={"usage"}), "source": "query", "result_id": "query_1", "question": PART_QUERY},
+            findings.model_dump(mode="json", exclude={"decision_trace", "usage"}),
+        ])
+        self.assertIsNone(result.parts[1].report)
+        self.assertEqual(result.usage["by_stage"]["router"]["llm_calls"], 1)
+
+    async def test_completed_parts_are_reported_when_another_needs_clarification(self):
+        evidence = query_result()
+        report = AsyncMock(return_value={"title": "Paid GMV"})
+        route = route_by_question({
+            PART_QUERY: RouteDecision(intent="query"),
+            PART_WHY: RouteDecision(intent="needs_clarification", message="Which metric should I investigate first?"),
+        })
+        result = await run_planner(COMPOUND_QUESTION, query=AsyncMock(return_value=evidence), report=report,
+                                   route=route, split=split_into(PART_QUERY, PART_WHY))
+
+        self.assertEqual((result.status, result.stage), ("partial", "report"))
+        self.assertIn("Part 2: Which metric should I investigate first?", result.message)
+        self.assertEqual([entry["result_id"] for entry in report.await_args.args[0]["results"]], ["query_1"])
+
+    async def test_query_parts_without_a_report_request_return_tables_only(self):
+        first, second = query_result(), query_result(query_id="q_22222222")
+        query = AsyncMock(side_effect=[first, second])
+        report = AsyncMock()
+        result = await run_planner("上周 GMV 是多少？订单量是多少？", query=query, report=report,
+                                   route=route_to("query"), split=split_into("上周 GMV 是多少？", "上周订单量是多少？"))
+
+        self.assertEqual((result.intent, result.status), ("compound", "ok"))
+        self.assertEqual(result.query_ids, ["q_12345678", "q_22222222"])
+        report.assert_not_awaited()
+
+    async def test_declined_report_is_respected_for_attribution_parts(self):
+        report = AsyncMock()
+        route = route_by_question({
+            PART_QUERY: RouteDecision(intent="query"),
+            PART_WHY: RouteDecision(intent="attribution", metric="paid_gmv", start=START, end=END),
+        })
+        result = await run_planner("2026年11月19日至25日，支付 GMV 是多少，为什么下降了？不用生成报告。",
+                                   query=AsyncMock(return_value=query_result()),
+                                   attribution=AsyncMock(return_value=attribution_result()), report=report,
+                                   route=route, split=split_into(PART_QUERY, PART_WHY))
+
+        self.assertEqual(result.status, "ok")
+        self.assertIsNone(result.report)
+        report.assert_not_awaited()
+
+    async def test_too_many_parts_ask_the_user_to_narrow_down(self):
+        route = AsyncMock()
+        result = await run_planner(COMPOUND_QUESTION, route=route, split=split_into("a", "b", "c", "d"))
+
+        self.assertEqual(result.status, "needs_clarification")
+        self.assertIn("at most 3", result.message)
+        route.assert_not_awaited()

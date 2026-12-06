@@ -1,8 +1,5 @@
-import asyncio
 import json
 import os
-import subprocess
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
@@ -10,7 +7,7 @@ from unittest.mock import patch
 
 from agents.usage import Usage
 
-from agent.planner import run_planner
+from agent.planner_agent.planner import run_planner
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -179,45 +176,3 @@ class TeamIntegrationTests(IsolatedAsyncioTestCase):
         self.assertEqual(result.query_ids, result.attribution.query_ids)
         self.assertEqual(result.report["sections"][0]["result_id"], result.attribution.result_id)
         self.assertEqual(result.report["quality"]["critic"]["number_audit"]["not_found"], 0)
-
-    async def test_patrol_keeps_legacy_detector_and_actual_investigation_evidence_separate(self):
-        from agent.attribution_agent.models import Decision
-
-        async def model(agent, message, **_kwargs):
-            from agent.critic_agent.critic import CriticReview
-
-            payload = json.loads(message)
-            if agent.name == "attribution":
-                self.assertEqual(payload["task"]["trigger"], "patrol")
-                return model_result(Decision(action="finish"))
-            if agent.name == "report":
-                report_input = payload["report_input"]
-                self.assertEqual(report_input["trigger"], "patrol")
-                return model_result(draft_report(report_input))
-            if agent.name == "critic":
-                return model_result(CriticReview(issues=[]))
-            self.fail(f"Unexpected model call from {agent.name}")
-
-        detector = await asyncio.to_thread(
-            subprocess.run,
-            [sys.executable, "-c", "import json\nfrom MCP.metrics.detect_anomaly import detect_anomaly\n"
-             "print(json.dumps(detect_anomaly('paid_gmv', '2026-04-13', '2026-04-20')))"],
-            cwd=ROOT, env={**os.environ, **ENV, "METRICS_ANALYSIS_ONLY": "1"},
-            check=True, capture_output=True, text=True, timeout=30,
-        )
-        signal = json.loads(detector.stdout)
-        self.assertTrue(signal["is_anomaly"])
-        with patch.dict(os.environ, ENV), patch("agents.Runner.run", side_effect=model) as runner:
-            result = await run_planner(anomaly=signal)
-            calls = runner.await_count
-            skipped = await run_planner(anomaly={**signal, "is_anomaly": False})
-            self.assertEqual(runner.await_count, calls)
-
-        self.assertEqual(result.source, "patrol")
-        self.assertEqual(result.status, "inconclusive", result.message)
-        self.assertEqual(result.anomaly_signal.query_id, signal["query_id"])
-        self.assertIn(signal["query_id"], result.query_ids)
-        attr_query_id = result.attribution.anomaly["query_id"]
-        self.assertNotEqual(attr_query_id, signal["query_id"])
-        self.assertIn(attr_query_id, result.report["sections"][0]["query_ids"])
-        self.assertEqual(skipped.status, "skipped")
