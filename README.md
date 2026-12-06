@@ -15,8 +15,7 @@
 | LLM 编造归因 | 归因由 sandbox 中的代码**计算**，LLM 只负责规划下钻路径和解释结果 |
 | 报告数字不可信 | Critic 核对报告中的每个数字，使其可追溯到 SQL 查询结果或归因计算结果 |
 | 只知道"哪里跌"，不知道"为什么跌" | 通过 MCP 接入发版记录、营销日历等外部事件做**事件归因** |
-| 每次都要重新解释口径 | Memory 记住业务口径和已确认的归因，越用越准 |
-| 只能被动问答 | 巡检 agent 在后台检查核心指标，发现异动后自动归因，报告送进 inbox |
+| 追问时要重复上下文 | Memory 记住对话和过去的分析，「那订单量呢？」「上次那个分析换成订单量」都能接上 |
 
 ## 架构
 
@@ -43,11 +42,11 @@ flowchart TD
 
 ### 执行逻辑
 
-1. **任务触发与规划**：用户提问，或巡检 Agent 检测到指标异常后，Planner（含 Router 职责）加载 Memory，判断是取数、归因还是报表任务。
+1. **任务触发与规划**：用户提问后，Planner（含 Router 职责）结合 Memory 把追问补全为独立问题，再判断是取数、归因还是报表任务。
 2. **数据查询与统计归因**：Planner 通过 Text2SQL 和 Metrics MCP 获取数据，调用 Attribution Engine 计算指标贡献度，并根据中间结果自主选择下一轮下钻方向。简单取数任务可跳过不必要的归因步骤。
 3. **业务事件关联**：根据异常时间窗口及受影响维度，通过 Events MCP 和 GitHub MCP 并行检索相关事件，形成有证据支持的候选原因；时间吻合不等同于因果关系。
 4. **报告生成与核验**：Generator 整合数据、计算结果、事件证据和图表；Critic 检查数字及结论。若缺少证据或计算有误，返回 Planner 限次重试；若只是报告表述有误，则返回 Generator 修改。重试后仍证据不足时，明确标注不确定性。
-5. **结果交付与业务闭环**：输出可视化归因报告；巡检结果进入 Inbox。创建 GitHub Issue 等写操作需要人工审批。经分析师确认的归因经验可写入 Memory。
+5. **结果交付与业务闭环**：输出可视化归因报告。创建 GitHub Issue 等写操作需要人工审批。每次请求的摘要写入 Memory，供后续追问使用。
 
 **Evaluation Harness** 独立于在线分析流程，使用注入异常的 gold 数据集评估整个 Agent 的表现，不向 Agent 暴露标准答案。
 
@@ -59,11 +58,11 @@ Query 负责取数，Attribution 负责找原因，Report 负责写成报告。Q
 
 **各 agent 如何使用 Metrics MCP**
 
-| Agent | `get_metric` | `query_metric` | `run_sql` | `detect_anomaly` |
-|---|---|---|---|---|
-| Query Agent | 问题涉及已定义的指标时，先查口径再写 SQL | 不用 | 执行自己写的 SQL | 不用 |
-| Attribution Agent | 每拆一层查一次，拿到可拆的因子和允许的维度 | 取各因子、各切片的数 | 不直接用；registry 以外的数后续交给 Query Agent | 旧版仅支持 7 天；新版通过 query_metric 检查 |
-| Report Agent | 不用 | 不用 | 不用 | 不用 |
+| Agent | `get_metric` | `query_metric` | `run_sql` |
+|---|---|---|---|
+| Query Agent | 问题涉及已定义的指标时，先查口径再写 SQL | 不用 | 执行自己写的 SQL |
+| Attribution Agent | 每拆一层查一次，拿到可拆的因子和允许的维度 | 取各因子、各切片的数 | 不直接用；registry 以外的数后续交给 Query Agent |
+| Report Agent | 不用 | 不用 | 不用 |
 
 Report Agent 不调用 Metrics MCP，只读 Query 和 Attribution 的输出，所以报告里不会出现新算的数字。
 
@@ -74,7 +73,6 @@ Report Agent 不调用 Metrics MCP，只读 Query 和 Attribution 的输出，�
 | `get_metric` | `metric`（可选） | 不传：列出全部指标和一句话描述。传指标名：返回描述、公式、拆解（`decomposition`）、因子（`factors`）、SQL 模板及占位符说明、允许的维度（含 column 和 join） |
 | `query_metric` | `metric, start, end, dimension=None, grain=None, filters=None` | 按 registry 拼 SQL 并执行，时间为 `[start, end)`。`dimension` 按维度切片；`filters` 按允许维度筛选（筛选与分组合计最多两个维度，值参数化、JOIN 去重）；`grain` 为 `day` 或 `week`（从 `start` 起每 7 天一段，天数须为 7 的倍数）。返回 `rows: [{date, dimension_value, value}]` |
 | `run_sql` | `sql, limit=1000` | 执行一条只读 SELECT，最多返回 1000 行，超时 30 秒。返回 `columns`、`rows`、`truncated` |
-| `detect_anomaly` | `metric, start, end`（正好 7 天） | 本周值对比前 4 周的周均值得到变化率，再与过去 12 周的变化率比较：`score = (变化率 − 平时均值) / 平时标准差`，score 的绝对值 ≥ 3 为异常 |
 
 用法：
 
@@ -97,8 +95,8 @@ server.streamable_http_app()                      # HTTP，在 app.py 中挂载�
 
 **开发 agent 时的注意事项**
 
-1. **异常检查、拆解和下钻必须使用同一组基线窗口。** Attribution 支持任意正天数窗口（历史数据须覆盖所选基线），自动选择四个等长、星期对齐且互不重叠的历史窗口，逐窗计算后取均值；用户指定等长历史周期时优先使用。它不调用旧版仅支持 7 天的 `detect_anomaly`，score 的统计口径也不同。详见 [Attribution 说明](agent/attribution_agent/README.md)。
-2. **`is_anomaly` 的阈值 3 是给巡检用的。** 用户主动提问时，即使 `|score| < 3` 也可以继续归因，但要在报告中写明 score，说明变化是否超出平时的波动范围。
+1. **异常检查、拆解和下钻必须使用同一组基线窗口。** Attribution 支持任意正天数窗口（历史数据须覆盖所选基线），自动选择四个等长、星期对齐且互不重叠的历史窗口，逐窗计算后取均值；用户指定等长历史周期时优先使用。详见 [Attribution 说明](agent/attribution_agent/README.md)。
+2. **异常阈值不拦截归因。** 用户主动提问时，即使 anomaly score 未超过阈值也继续归因，但要在报告中写明 score，说明变化是否超出参考期的波动范围。
 3. **时间范围。** 数据截止到 `2026-11-26`（不含），`end` 不能超过它；`net_gmv` 和 `return_rate` 在最后 14 天内不完整，不要用于判断异常。
 4. **派生数字要能追溯。** 变化率、贡献度等由代码根据查询结果计算，并带上来源 `query_id`；LLM 不自己算数字。
 5. **取值很多的维度要截取。** `brand` 等维度有上千个取值，下钻时只保留贡献最大的前几个切片，再交给 LLM。
@@ -152,7 +150,7 @@ def mcp_server(module, tools):
         client_session_timeout_seconds=60,   # 默认 5 秒；run_sql 最长可执行 30 秒
     )
 
-metrics = mcp_server("MCP.metrics.server", ["get_metric", "query_metric", "detect_anomaly"])
+metrics = mcp_server("MCP.metrics.server", ["get_metric", "query_metric"])
 events = mcp_server("MCP.events.server", ["search_events"])
 
 async with metrics, events:                  # 连接在 async with 内有效
@@ -167,7 +165,7 @@ async with metrics, events:                  # 连接在 async with 内有效
 
 - Query Agent 通过同一个 Metrics MCP 会话查口径和执行 SQL。Report Agent 接收子 Agent 的结构化结果。
 - 工具结果是 JSON 文本；出错时为 `{"error": "..."}`，agent 应根据提示修改参数后重试。
-- 不经过 LLM、直接测试工具时，可以调用 `await metrics.call_tool("detect_anomaly", {...})`，或直接 import 函数，例如 `from MCP.metrics.query_metric import query_metric`。
+- 不经过 LLM、直接测试工具时，可以调用 `await metrics.call_tool("query_metric", {...})`，或直接 import 函数，例如 `from MCP.metrics.query_metric import query_metric`。
 - 部署时改用 `MCPServerStreamableHttp` 连接 `app.py` 中挂载的 HTTP 路径，工具和参数不变。
 
 **1. Query Agent：回答临时取数问题**
@@ -206,7 +204,7 @@ uv run --no-dev python -m agent.query_agent.query "2026年11月19日至25日，�
   3. Agent 选择允许的维度；Python 计算切片变化贡献，对比率和均值区分组内变化与结构变化。支持在第一层切片内选另一个维度下钻，代码限制最多两层；筛选同步作用于基线、分母、总量和事件趋势。
   4. 对已定位的切片检索公开事件，并取日级趋势及分母样本量，形成候选事件关联。
 - **输出**：`AttributionResult`，含 anomaly、path、root_causes、event_searches、limitations 和 query_ids；最终数字由代码附加，模型只选择证据和解释。
-- **边界**：最多两层交叉下钻，不做趋势预测或因果确认；零/负值使用不依赖对数的方法，未定义的比率优先改走加减式（如有），不伪造分母为零时的比率。单个显式基线不能确定异常性。异常 score 公式与阈值保持不变，但判断改为 ANOMALOUS / NORMAL / INCONCLUSIVE：样本不足、标准差为零或基线不可靠时，只报告可计算的变化，不强行判断；巡检仅在 ANOMALOUS 时进入模型归因。未完成调查返回 inconclusive；模型/工具故障保留已取得的证据。
+- **边界**：最多两层交叉下钻，不做趋势预测或因果确认；零/负值使用不依赖对数的方法，未定义的比率优先改走加减式（如有），不伪造分母为零时的比率。单个显式基线不能确定异常性。异常 score 公式与阈值保持不变，但判断改为 ANOMALOUS / NORMAL / INCONCLUSIVE：样本不足、标准差为零或基线不可靠时，只报告可计算的变化，不强行判断。未完成调查返回 inconclusive；模型/工具故障保留已取得的证据。
 - **运行**：`uv run --no-dev python -m agent.attribution_agent.attribution paid_gmv 2026-10-12 2026-10-15`。
 - **文件分工、方法和限制**：见 [Attribution Agent README](agent/attribution_agent/README.md)。
 
@@ -221,24 +219,27 @@ uv run --no-dev python -m agent.query_agent.query "2026年11月19日至25日，�
 - **输入**：Attribution 的归因结果，或 Query 的结果表。
 - **输出**：一份结构化的报告（JSON），由前端渲染。Phase 3 由 Critic 对照 `query_id` 逐个核对报告里的数字。
 
-### Phase 3 · Planner 编排
+### Phase 3：Planner 编排
 
-`from agent.planner import run_planner` 是统一入口。用户问题用 `await run_planner(question)`，巡检脚本生成的 `detect_anomaly` 结果用 `await run_planner(anomaly=payload)`。
+`from agent.planner_agent.planner import run_planner` 是统一入口。调用方式为 `await run_planner(question)`；传入 `chat_id`（和 `user_id`）时启用对话记忆，见下方 Phase 3：Memory。Planner 只处理用户提问，不做后台巡检：异常检查由 Attribution 在每次归因时完成。
 
 | 输入 | Planner 调用顺序 |
 |---|---|
 | 指标问数、排名、趋势、变化幅度 | Query。用户要求报告或图表时，继续执行 Report 和 Critic。 |
 | 用户询问指标变化原因 | Attribution → Report → Critic。明确只要原始分析时，在 Attribution 阶段交付结果。 |
-| 巡检检测到异常 | 以 `trigger="patrol"` 进入 Attribution。原扫描证据保存在 `anomaly_signal`，归因复核正常时返回 `no_anomaly`。 |
+| 一句话里问了多件事（如「上周 GMV 是多少，为什么下降？」） | 先拆成最多 3 个独立子问题，各自按上面两行并行执行，结果放在 `parts` 中；再把完成的结果合成一份报告，每个子问题一个章节。包含归因或用户要求报告时生成报告，用户明确不要报告时不生成。 |
 
-用户归因可指定单日或多日，时间范围统一使用 UTC `[start, end)`。默认由 Attribution 选择四个对齐星期、等长且互不重叠的历史窗口。指定历史基线时，Planner 检查它与调查区间等长且无重叠。巡检输入沿用 `detect_anomaly` 的七天窗口，扫描分数和 Attribution 的复核分数各有自己的出处。
+用户归因可指定单日或多日，时间范围统一使用 UTC `[start, end)`。默认由 Attribution 选择四个对齐星期、等长且互不重叠的历史窗口。指定历史基线时，Planner 检查它与调查区间等长且无重叠。
 
 Planner 将 Query 的 SQL、原始结果行及 `query_id`，或 Attribution 的原生结果，交给 `generate_checked_report`。该入口负责报告生成、数字审计和有限次修订。`PlannerResult` 提供请求 ID、阶段、结果状态、上游证据和报告。报告阶段出错时，已经取得的 Query 或 Attribution 结果仍可读取。复杂路由与 Query 使用同一套 Vertex AI 配置。
 
+只有看起来包含多个问题时（如出现「另外」「还有」「and why」，或同时有取数和原因的问法）才调用一次模型拆分，普通问题不增加花费。部分子问题需要澄清或失败时，其余结果照常返回和写入报告，整体状态为 `partial`，`message` 中按 `Part N:` 列出各部分的说明。
+
+问题可以用中文或英文提出，Planner 和各 agent 返回的提示语、澄清问题和报告统一为英文。`PlannerResult.usage` 记录本次请求的模型花费：`by_stage` 分别列出 memory、router、query、attribution、report（含 Critic）的调用次数、token 和 `cost_usd`，`total` 为合计。单价取 LiteLLM 价格表，缺失时使用 `agent/usage.py` 中的默认单价。
+
 ```bash
-uv run --no-dev python -m agent.planner "最近 7 天，支付 GMV 最高的 5 个品类是什么？"
-uv run --no-dev python -m agent.planner "2026年10月12日至14日，为什么支付 GMV 下降？请生成报告。"
-uv run --no-dev python -m agent.planner --anomaly-json anomaly.json
+uv run --no-dev python -m agent.planner_agent.planner "最近 7 天，支付 GMV 最高的 5 个品类是什么？"
+uv run --no-dev python -m agent.planner_agent.planner "2026年10月12日至14日，为什么支付 GMV 下降？请生成报告。"
 uv run --no-dev python -m unittest discover -s tests
 ```
 
@@ -258,6 +259,46 @@ Query / Attribution 结果 → Report 写报告 → Critic 核验 ─ 通过 →
 - **重试**：只有严重问题（blocker）才退回 Report Agent，最多重写 1 轮；仍未解决的，报告照常输出，并在 Limitations 或数据说明中以业务语言提示"部分结论未能完全核实"。轻微问题只记录。
 - **边界**：只审查模型撰写的内容（标题、结论、发现、局限、KPI、图表说明、建议），不审查代码生成的表头、数据说明和附录；派生数字（贡献、异常分数）以 Attribution 的代码结果为准，不重新计算。
 
+### Phase 3：Memory 对话记忆
+
+Memory 让 Planner 接上追问和过去的分析。它只作用于 Planner 的入口：把依赖上下文的问题改写成完整的独立问题，再交给拆分和路由。Query、Attribution、Report、Critic 都看不到历史，也不需要改动。
+
+```
+用户问题 → 需要上下文吗？─ 否 → 原样执行（不读历史、不调用模型）
+                         └ 是 → 读相关历史 → 模型改写成独立问题 → 拆分 / 路由 / 执行 → 写入本次摘要
+```
+
+- **入口**：`await run_planner(question, chat_id=..., user_id=...)`。传 `chat_id` 才启用 Memory；不传时既不读也不写，行为与之前相同。`user_id` 默认为 `local`，部署时可用 IAP 提供的用户邮箱。
+- **何时读历史**（规则判断，不调用模型）：
+  1. **同一个 chat 里的追问**：本 chat 已有历史，且问题指代前文（「那…呢」「换成」「what about」），或缺少指标或时间段，或在回答上一轮的澄清问题时，读本 chat 最近 3 轮。
+  2. **新 chat 里提到过去**（「上次」「之前的分析」「last time」）：读该用户最近 20 条记录，按指标和意图（问原因时只看归因）筛出最多 5 条。
+  3. 其他情况一律不读，问题原样执行。
+- **改写规则**：只补问题缺少、而且前文明确提供的信息（通常是指标或时间段）；用户说了的条件一律保留；话题不同时不带入之前的筛选条件和维度；时间段优先用记录里的具体日期。问题本身完整时，模型返回 `standalone`，代码使用原问题原文。有多条记录都可能是用户所指时，返回英文澄清问题，例如 "Which earlier analysis do you mean: …?"。Memory 读取或改写失败时按原问题执行。
+- **记什么**：每次请求结束后写入一条摘要：问题、改写后的问题、意图、状态、`message`（前 500 字）、涉及的指标、归因时间段和报告标题。不存数据行和报告正文，所以不会把数字带进后续流程。记录 30 天后过期（`MEMORY_TTL_DAYS`）。
+- **输出**：`PlannerResult.interpreted_question` 为改写后的问题（未改写时为 `null`），前端可显示为 "Interpreted as: …"；`memory_used` 列出用到的历史请求 ID；改写花费记在 `usage.by_stage.memory`，每次约 $0.01。
+- **存储**：`MEMORY_BACKEND=file`（默认）时写入 `logs/memory.jsonl`，供本地开发使用；`MEMORY_BACKEND=firestore` 时写入 Firestore 的 `users/{user_id}/turns/{request_id}`，供 Cloud Run 使用。两种读取都只用单字段索引，不需要手动建索引。代码在 `agent/memory_agent/`（`memory.py` 判断与改写，`memory_store.py` 存储）。
+
+```bash
+# 本地多轮对话：同一个 --chat-id 视为同一个 chat
+uv run --no-dev python -m agent.planner_agent.planner "上周 GMV 是多少？" --chat-id demo
+uv run --no-dev python -m agent.planner_agent.planner "那订单量呢？" --chat-id demo
+uv run --no-dev python -m agent.planner_agent.planner "上次问的 GMV 那周，最高的 3 个品类是什么？" --chat-id demo2
+```
+
+**部署到 Cloud Run 前的一次性设置**（`PROJECT_ID`、`REGION`、`SERVICE` 替换为实际值）：
+
+```bash
+gcloud services enable firestore.googleapis.com --project PROJECT_ID
+gcloud firestore databases create --location=REGION --type=firestore-native --project PROJECT_ID
+# Cloud Run 服务账号（输出为空时为 PROJECT_NUMBER-compute@developer.gserviceaccount.com）
+gcloud run services describe SERVICE --region REGION --project PROJECT_ID \
+  --format='value(spec.template.spec.serviceAccountName)'
+gcloud projects add-iam-policy-binding PROJECT_ID --member=serviceAccount:SERVICE_ACCOUNT --role=roles/datastore.user
+gcloud run services update SERVICE --region REGION --project PROJECT_ID --update-env-vars MEMORY_BACKEND=firestore
+# 可选：过期记录自动删除
+gcloud firestore fields ttls update expire_at --collection-group=turns --enable-ttl --project PROJECT_ID
+```
+
 
 ------------------------------------------------------------------------------------
 
@@ -271,11 +312,7 @@ Query / Attribution 结果 → Report 写报告 → Critic 核验 ─ 通过 →
 - **归因引擎**：先把指标拆成因子（如 GMV = 流量 × 转化率 × 客单价），算出各因子的贡献；再在渠道、设备、地区等维度上搜索贡献最大的组合，并区分结构变化（mix）和组内变化（rate）。计算全部在 sandbox 中由代码完成。
 - **事件关联**：取异动开始的时间窗口，并行查询营销事件和发版记录，找出时间上吻合的候选原因。
 - **Generator / Critic**：Generator 撰写归因报告；Critic 逐条核对报告中的数字是否与查询结果一致、结论是否都有证据，不通过就打回重写。
-- **巡检 agent（后台）**：由页面上的"运行巡检"按钮触发，在后台检查核心指标；发现异动后自动走一遍归因流程，报告送进 inbox。
-- **Memory（跨会话，存于 Firestore）**：
-  - 业务口径：例如"GMV 不含退款"，用户纠正后写入
-  - 归因经验：分析师确认过的原因，以及已知的正常波动（用来抑制误报）
-  - 用户偏好：常看的指标、报告格式
+- **Memory（跨会话，存于 Firestore）**：记录每次分析的摘要，把同一 chat 的追问和新 chat 里对「上次」的引用改写成独立问题；详见 Phase 3：Memory。
 - **人工审批（HITL）**：开 issue、发送报告等对外写操作，需用户确认后才执行。
 
 ### MCP 侧（负责碰数据和外部系统）
@@ -308,7 +345,7 @@ Query / Attribution 结果 → Report 写报告 → Critic 核验 ─ 通过 →
   - 数字幻觉率
   - 平均归因耗时
   - 单份报告的 token 成本
-  - 同类异动第二次出现时，步骤数的下降幅度（衡量 Memory 的作用）
+  - 追问改写的准确率；开启 / 关闭 Memory 时独立问题的结果一致（衡量 Memory 不拖累表现）
 
 ## 部署
 
@@ -335,7 +372,7 @@ Query / Attribution 结果 → Report 写报告 → Critic 核验 ─ 通过 →
 | 1 | Text2SQL | Text2SQL | agent 写 SQL，由 metrics-mcp 的 `run_sql` 校验后执行；`query_metric` 按口径模板生成 SQL | `mcp_servers/metrics/server.py` |
 | 2 | Coding Agents | Using your own MCP Server | 自建 metrics-mcp、events-mcp，由 `app.py` 挂载 | `mcp_servers/`、`app.py` |
 | 3 | Multi-Agent | Generator/Critic pattern | 报告生成后，由 Critic 核验数字和证据 | `agent/report.py` |
-| 4 | Memory and Context | Memory across sessions | 业务口径、归因经验、用户偏好 | `agent/memory.py` |
+| 4 | Memory and Context | Memory across sessions | 同一 chat 的追问 + 跨会话的分析历史（Firestore） | `agent/memory_agent/` |
 | 5 | Evaluation | Offline eval suite | 注入异常的 gold 数据集 + 确定性检查 | `eval/` |
 
 加分概念（确认确实用上了才写进最终 README）：
@@ -347,5 +384,4 @@ Query / Attribution 结果 → Report 写报告 → Critic 核验 ─ 通过 →
 | Text2SQL | Permissions on your data access | metrics-mcp 的 `check_sql`：只读、限定 dataset、限制行数和扫描量 |
 | Coding Agents | Including a third-party MCP Server | GitHub 官方 MCP |
 | Coding Agents | Running code in a sandbox | 归因计算 |
-| Multi-Agent | Inbox + background agents | 后台巡检，报告送进 inbox |
 | Tools and Harnesses | Human-in-the-loop approval | 开 issue 前需要用户审批 |

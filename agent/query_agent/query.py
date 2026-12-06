@@ -9,7 +9,7 @@ import sys
 from collections.abc import Awaitable, Callable
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from agents import Agent, Runner, RunConfig
 from agents.mcp import MCPServerStdio, create_static_tool_filter
@@ -19,7 +19,8 @@ from openai import APIConnectionError, AuthenticationError, InternalServerError,
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
-from agent.vertex import configure_vertex_cli, vertex_model, vertex_model_settings
+from agent.usage import UsageTotals
+from agent.vertex import VERTEX_MODEL, configure_vertex_cli, vertex_model, vertex_model_settings
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MAX_ATTEMPTS = 3
@@ -82,6 +83,7 @@ class QueryResult(BaseModel):
     rows: list[list[Cell]] = Field(default_factory=list)
     row_count: int = 0
     truncated: bool = False
+    usage: dict[str, Any] = Field(default_factory=dict)
 
 
 INSTRUCTIONS = """You are the Query Agent for theLook Ecommerce. Answer factual data questions by
@@ -103,7 +105,7 @@ GMV means paid_gmv), disclose the interpretation in message. For a custom measur
 definition if it matters. If credible interpretations would substantially change the answer and
 no conventional default applies, return needs_clarification with one focused question and empty
 sql. For data or operations outside the schema, return unsupported with a reason, a supported
-alternative when useful, and empty sql. Write message in the language of the question. For a query
+alternative when useful, and empty sql. For a query
 decision, message only describes assumptions, scope or limitations; SQL results are attached later.
 
 Resolve every template placeholder. For {joins}, include joins required by both grouped and
@@ -155,7 +157,7 @@ async def _answer_question(
 ) -> QueryResult:
     question = question.strip()
     if not question:
-        return QueryResult(status="needs_clarification", message="请输入你想查询的业务问题。")
+        return QueryResult(status="needs_clarification", message="Please enter the business question you want to query.")
 
     feedback = []
     attempted_sql = set()
@@ -165,11 +167,11 @@ async def _answer_question(
             plan = await make_plan(question, list(feedback))
         except (AuthenticationError, PermissionDeniedError):
             logger.debug("Vertex AI rejected the credentials or permissions", exc_info=True)
-            return partial or QueryResult(status="error", message="Vertex AI 鉴权失败，请检查 Google Cloud 凭据和项目权限。")
+            return partial or QueryResult(status="error", message="Vertex AI rejected the request. Check the Google Cloud credentials and project permissions.")
         except (APIConnectionError, InternalServerError, RateLimitError):
             logger.debug("Vertex AI is temporarily unavailable", exc_info=True)
             if attempt + 1 == MAX_ATTEMPTS:
-                return partial or QueryResult(status="error", message="Vertex AI 暂时不可用，请稍后重试。")
+                return partial or QueryResult(status="error", message="Vertex AI is temporarily unavailable. Please try again later.")
             await asyncio.sleep(2 ** attempt)
             continue
         except Exception:
@@ -194,7 +196,7 @@ async def _answer_question(
             logger.debug("Metrics MCP request failed", exc_info=True)
             if partial is not None:
                 return partial
-            return QueryResult(status="error", message="Metrics MCP 查询暂时不可用，请稍后重试。")
+            return QueryResult(status="error", message="Metrics MCP is temporarily unavailable. Please try again later.")
         if "error" in payload:
             feedback.append(f"SQL: {sql}\nMetrics MCP rejected the query: {str(payload['error'])[:1600]}")
             continue
@@ -207,7 +209,7 @@ async def _answer_question(
             logger.debug("Metrics MCP returned invalid query evidence", exc_info=True)
             if partial is not None:
                 return partial
-            return QueryResult(status="error", message="Metrics MCP 返回的结果格式不完整。")
+            return QueryResult(status="error", message="Metrics MCP returned an incomplete result.")
 
         if not evidence.truncated:
             return QueryResult(status="ok", message=plan.message, sql=sql, **evidence.model_dump())
@@ -222,8 +224,8 @@ async def _answer_question(
     if partial is not None:
         return partial
     if not attempted_sql:
-        return QueryResult(status="error", message="Vertex AI 未能生成可执行的查询计划，请检查配置或稍后重试。")
-    return QueryResult(status="error", message="在重试上限内未能执行查询，请缩小范围或换一种方式提问。")
+        return QueryResult(status="error", message="Vertex AI could not produce an executable query plan. Check the configuration or try again later.")
+    return QueryResult(status="error", message="The query could not be run within the retry limit. Narrow the scope or rephrase the question.")
 
 
 def _tool_payload(result: CallToolResult) -> dict:
@@ -255,7 +257,7 @@ def _relative_periods(analysis_end: str) -> dict[str, list[str]]:
 async def run_query(question: str) -> QueryResult:
     """Run a single request with Vertex AI and a local Metrics MCP session."""
     if not question.strip():
-        return QueryResult(status="needs_clarification", message="请输入你想查询的业务问题。")
+        return QueryResult(status="needs_clarification", message="Please enter the business question you want to query.")
 
     server_env = {
         "METRICS_DATA_DIR": os.environ.get("METRICS_DATA_DIR", "data/business-records/generated"),
@@ -294,6 +296,8 @@ async def run_query(question: str) -> QueryResult:
                 output_type=QueryPlan,
             )
 
+            usage = UsageTotals(VERTEX_MODEL)
+
             async def make_plan(question: str, feedback: list[str]) -> QueryPlan:
                 result = await Runner.run(
                     agent,
@@ -301,15 +305,18 @@ async def run_query(question: str) -> QueryResult:
                     max_turns=5,
                     run_config=RunConfig(tracing_disabled=True),
                 )
+                usage.add_run(result)
                 return result.final_output_as(QueryPlan, raise_if_incorrect_type=True)
 
             async def execute_sql(sql: str) -> dict:
                 return _tool_payload(await metrics.call_tool("run_sql", {"sql": sql}))
 
-            return await _answer_question(question, make_plan, execute_sql)
+            answer = await _answer_question(question, make_plan, execute_sql)
+            answer.usage = usage.as_dict()
+            return answer
     except Exception:
         logger.debug("Could not set up the Query Agent", exc_info=True)
-        return QueryResult(status="error", message="Query Agent 初始化失败，请检查 Metrics MCP 和本地环境。")
+        return QueryResult(status="error", message="The Query Agent could not start. Check Metrics MCP and the local environment.")
 
 
 def main() -> int:

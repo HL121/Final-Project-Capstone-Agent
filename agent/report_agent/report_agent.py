@@ -11,7 +11,7 @@ Flow
 
 The Report Agent connects to no MCP server and computes no new numbers.
 Input (a plain dict, checked by check_input):
-    {"request_id", "trigger": "user" | "patrol", "user_question", "created_at",
+    {"request_id", "trigger": "user", "user_question", "created_at",
      "results": [
         {"source": "query", "result_id", "question",
          + the Query Agent's QueryResult: status ("ok" | "partial"), message, sql,
@@ -29,7 +29,6 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal
 
-import litellm
 from agents import (
     Agent,
     ModelRetryBackoffSettings,
@@ -44,6 +43,7 @@ from dotenv import load_dotenv
 from openai.types.shared import Reasoning
 from pydantic import BaseModel, Field
 
+from ..usage import UsageTotals
 from .render import METRICS, display_name, format_number, glossary, resolve_chart
 from .validate import all_query_ids, data_blocks, describe_blocks, result_query_ids, validate_draft
 
@@ -57,7 +57,6 @@ REASONING_EFFORT = os.environ.get("REPORT_REASONING_EFFORT") or None
 REGISTRY_PATH = Path(os.environ.get("METRIC_REGISTRY_PATH", ROOT / "data" / "metric_registry.json"))
 MAX_REPAIRS = 1
 INCOMPLETE_LAST_14_DAYS = {"net_gmv", "return_rate", "returned_gmv"}
-
 SETTINGS = ModelSettings(
     timeout=120,
     retry=ModelRetrySettings(
@@ -186,7 +185,7 @@ The report is read by business managers of the company, not by data engineers.
 
 ## Input
 A JSON object with:
-- `report_input`: `trigger` ("user" or "patrol"), `user_question`, and
+- `report_input`: `trigger` ("user"), `user_question`, and
   `results`. Each result is either `source: "query"` (status "ok" or "partial", a
   table with columns, rows, SQL, query_id, and a `message` with how the question was
   interpreted, e.g. which metric definition or dates were used) or
@@ -306,11 +305,8 @@ draws the chart (orientation, colors, labels); you choose the form and fields.
 - `axis_title` names the measure; `caption` states the one thing
   the reader should see in the chart, without numbers.
 
-## Modes
-- trigger "user": answer the user's question first; structure follows the question.
-- trigger "patrol": an automated monitoring report. The key takeaways state which
-  metric moved, by how much, the score and the main cause; keep the wording neutral
-  and the structure the same every time.
+## Structure
+Answer the user's question first; the structure follows the question.
 
 ## Style
 Plain business language, short sentences, no jargon such as "mix effect"
@@ -356,8 +352,8 @@ def check_input(inp: dict) -> dict:
     for key in ("request_id", "trigger"):
         if not inp.get(key):
             raise ReportInputError(f"Missing '{key}'.")
-    if inp["trigger"] not in ("user", "patrol"):
-        raise ReportInputError("trigger must be 'user' or 'patrol'.")
+    if inp["trigger"] != "user":
+        raise ReportInputError("trigger must be 'user'.")
     results = inp.get("results")
     if not results:
         raise ReportInputError("No Query or Attribution results: nothing to report.")
@@ -452,48 +448,6 @@ async def write_draft(inp: dict, model_name: str = MODEL_NAME,
 def quality_summary(errors: list[str], repaired: list[list[str]] | None = None) -> dict[str, Any]:
     return {"checks_passed": not errors, "issues": errors, "repair_attempts": len(repaired or []),
             "repaired_issues": repaired or []}
-
-
-# --------------------------------------------------------------------------- usage and cost
-
-
-class UsageTotals:
-    """Tokens and cost over every model call of one report (draft + repairs)."""
-
-    def __init__(self, model_name: str):
-        self.model_name = model_name
-        self.requests = self.input_tokens = self.cached_tokens = self.output_tokens = 0
-        self.reasoning_tokens = 0
-
-    def add(self, usage) -> None:
-        self.requests += usage.requests
-        self.input_tokens += usage.input_tokens
-        self.output_tokens += usage.output_tokens
-        self.cached_tokens += getattr(usage.input_tokens_details, "cached_tokens", 0) or 0
-        self.reasoning_tokens += getattr(usage.output_tokens_details, "reasoning_tokens", 0) or 0
-
-    def cost_usd(self) -> float | None:
-        price = litellm.model_cost.get(self.model_name)
-        if not price:
-            return None
-        cached_price = price.get("cache_read_input_token_cost") or price["input_cost_per_token"]
-        return round(
-            (self.input_tokens - self.cached_tokens) * price["input_cost_per_token"]
-            + self.cached_tokens * cached_price
-            + self.output_tokens * price["output_cost_per_token"],
-            6,
-        )
-
-    def as_dict(self) -> dict[str, Any]:
-        return {
-            "model": self.model_name,
-            "llm_calls": self.requests,
-            "input_tokens": self.input_tokens,
-            "cached_input_tokens": self.cached_tokens,
-            "output_tokens": self.output_tokens,
-            "reasoning_tokens": self.reasoning_tokens,
-            "cost_usd": self.cost_usd(),
-        }
 
 
 # --------------------------------------------------------------------------- assembly
@@ -596,11 +550,6 @@ def build_report(inp: dict, draft: ReportDraft, quality: dict[str, Any],
 
 NOTES = {
         "cutoff": "Figures are as of {date}.",
-        "weeks": "Weekly figures cover 7 consecutive days. The baseline is the average of the four "
-                 "weeks before the week analysed.",
-        "score": "The anomaly score measures how far this week's change departs from the normal weekly "
-                 "variation of the previous 12 weeks; a score of 3 or more in absolute value is treated "
-                 "as an anomaly.",
         "events": "Business events that match the timing and scope of a change are listed as likely "
                   "causes and should be confirmed with the teams involved.",
         "incomplete": "{metrics}: returns for the most recent 14 days are not yet complete, so these "
@@ -653,8 +602,6 @@ def data_notes(inp: dict) -> dict[str, Any]:
                       "The anomaly score compares the target's level with the historical window mean and "
                       "sample standard deviation. Four windows provide a heuristic screen, not a calibrated "
                       "significance test. A missing score does not establish normality."]
-        if any(r.get("anomaly", {}).get("method") != "historical_window_level_zscore" for r in attributions):
-            notes += [text["weeks"], text["score"]]
         notes.append(text["events"])
     incomplete = sorted(set(used) & INCOMPLETE_LAST_14_DAYS)
     if incomplete:

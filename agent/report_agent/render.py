@@ -404,8 +404,8 @@ def waterfall_spec(chart, block: dict[str, Any], text: dict) -> dict[str, Any]:
 # --------------------------------------------------------------------------- HTML
 
 LABELS = {
-        "eyebrow": {"user": "Analysis report", "patrol": "Monitoring report"},
-        "trigger": {"user": "Requested analysis", "patrol": "Automated monitoring"},
+        "eyebrow": {"user": "Analysis report"},
+        "trigger": {"user": "Requested analysis"},
         "kind": {"attribution": "Attribution", "query": "Data query"},
         "status": {"ok": "Drivers identified", "inconclusive": "Root cause not confirmed",
                    "no_anomaly": "Within normal range", "partial": "Partial results"},

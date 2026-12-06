@@ -1,4 +1,4 @@
-"""Metrics MCP server: exposes get_metric, query_metric, run_sql and detect_anomaly as MCP tools.
+"""Metrics MCP server: exposes get_metric, query_metric and run_sql as MCP tools.
 
 Run locally over stdio (e.g. for Claude Desktop):  python -m MCP.metrics.server
 Mount in the web app over HTTP:                    from MCP.metrics.server import server; server.streamable_http_app()
@@ -6,7 +6,6 @@ Mount in the web app over HTTP:                    from MCP.metrics.server impor
 
 from mcp.server.mcpserver import MCPServer
 
-from . import detect_anomaly as _detect_anomaly
 from . import get_metric as _get_metric
 from . import query_metric as _query_metric
 from . import run_sql as _run_sql
@@ -15,8 +14,8 @@ server = MCPServer(
     name="metrics",
     instructions=(
         "Business metrics for an e-commerce store. Use get_metric to see which metrics exist and how they are "
-        "defined, query_metric to compute them, detect_anomaly to check whether a week is unusual, and run_sql "
-        "only for questions the defined metrics cannot answer. Dates are YYYY-MM-DD in UTC; end dates are "
+        "defined, query_metric to compute them, and run_sql only for "
+        "questions the defined metrics cannot answer. Dates are YYYY-MM-DD in UTC; end dates are "
         "exclusive; data ends on the analysis_end date returned by get_metric."
     ),
 )
@@ -46,17 +45,6 @@ def query_metric(metric: str, start: str, end: str, dimension: str | None = None
     Returns rows of {date, dimension_value, value} and a query_id that identifies this result.
     """
     return _query_metric.query_metric(metric, start, end, dimension, grain, filters)
-
-
-@server.tool()
-def detect_anomaly(metric: str, start: str, end: str) -> dict:
-    """Check whether the week [start, end) is unusual for a metric. end - start must be 7 days.
-
-    The week is compared with the average of the 4 weeks before it. That change is then compared with the
-    same change over the 12 weeks before: score = (change - normal change) / normal sd, and the week is an
-    anomaly when |score| >= 3.
-    """
-    return _detect_anomaly.detect_anomaly(metric, start, end)
 
 
 @server.tool()
