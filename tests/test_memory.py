@@ -5,8 +5,8 @@ from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
-from agent.memory_agent.memory import _Rewrite, contextualize, needs_chat_history, pick_past, refers_to_past
-from agent.memory_agent.memory_store import FileStore, Turn
+from agent.memory_feature.memory import _Rewrite, contextualize, needs_chat_history, pick_past, refers_to_past
+from agent.memory_feature.memory_store import FileStore, Turn
 from agent.planner_agent.planner import RouteDecision, run_planner
 from agent.planner_agent.planner_routing import SplitDecision
 from agent.query_agent.query import QueryResult
@@ -45,6 +45,17 @@ class FileStoreTests(MemoryTestCase):
         self.assertEqual([t.request_id for t in await self.store.chat_turns("u1", "c1", 5)], ["r2", "r1"])
         self.assertEqual([t.request_id for t in await self.store.user_turns("u1", 5)], ["r3", "r2", "r1"])
         self.assertEqual([t.request_id for t in await self.store.chat_turns("u1", "c1", 1)], ["r2"])
+
+    async def test_delete_forgets_one_chat_or_all_of_one_users_turns(self):
+        for item in (turn("r1", "a"), turn("r2", "b", chat_id="c2"), turn("r3", "c", chat_id="c3"),
+                     turn("r4", "d", user_id="u2")):
+            await self.store.add(item)
+
+        self.assertEqual(await self.store.delete_turns("u1", "c1"), 1)
+        self.assertEqual(sorted(t.request_id for t in await self.store.user_turns("u1", 5)), ["r2", "r3"])
+        self.assertEqual(await self.store.delete_turns("u1"), 2)
+        self.assertEqual(await self.store.user_turns("u1", 5), [])
+        self.assertEqual([t.request_id for t in await self.store.user_turns("u2", 5)], ["r4"])
 
     async def test_expired_turns_are_ignored(self):
         await self.store.add(turn("old", "a", expire_at=datetime.now(timezone.utc) - timedelta(days=1)))
@@ -85,7 +96,7 @@ class ContextualizeTests(MemoryTestCase):
         return await contextualize(question, user_id="u1", chat_id="c1", store=self.store, metrics=METRICS)
 
     async def test_no_history_or_a_complete_question_skips_the_model(self):
-        with patch("agent.memory_agent.memory.Runner.run", new_callable=AsyncMock) as runner:
+        with patch("agent.memory_feature.memory.Runner.run", new_callable=AsyncMock) as runner:
             first = await self.contextualize("为什么下降了？")
             await self.store.add(turn("r1", "上周 GMV 是多少？"))
             complete = await self.contextualize("2026年10月订单量最高的 5 个品类是什么？")
@@ -96,7 +107,7 @@ class ContextualizeTests(MemoryTestCase):
     async def test_follow_up_is_rewritten_with_the_turns_it_used(self):
         await self.store.add(turn("r1", "上周 GMV 是多少？", metrics=["paid_gmv"]))
         output = model_output(question="上周 GMV 为什么下降了？", used=["r1", "made_up"])
-        with patch("agent.memory_agent.memory.Runner.run", new_callable=AsyncMock, return_value=output) as runner:
+        with patch("agent.memory_feature.memory.Runner.run", new_callable=AsyncMock, return_value=output) as runner:
             context = await self.contextualize("为什么下降了？")
         self.assertEqual((context.question, context.rewritten, context.used), ("上周 GMV 为什么下降了？", True, ["r1"]))
         self.assertIn("上周 GMV 是多少？", runner.await_args.args[1])
@@ -104,7 +115,7 @@ class ContextualizeTests(MemoryTestCase):
     async def test_standalone_answer_keeps_the_original_wording(self):
         await self.store.add(turn("r1", "上周 GMV 是多少？"))
         output = model_output(standalone=True, question="What are the top inventory items?")
-        with patch("agent.memory_agent.memory.Runner.run", new_callable=AsyncMock, return_value=output):
+        with patch("agent.memory_feature.memory.Runner.run", new_callable=AsyncMock, return_value=output):
             context = await self.contextualize("库存最多的 5 个商品是什么？")
         self.assertEqual((context.question, context.rewritten), ("库存最多的 5 个商品是什么？", False))
 
@@ -112,13 +123,13 @@ class ContextualizeTests(MemoryTestCase):
         await self.store.add(turn("a1", "上周 GMV 为什么下降？", chat_id="old", intent="attribution", metrics=["paid_gmv"]))
         await self.store.add(turn("a2", "10 月 GMV 为什么下降？", chat_id="old", intent="attribution", metrics=["paid_gmv"]))
         output = model_output(clarification="Which earlier analysis do you mean?")
-        with patch("agent.memory_agent.memory.Runner.run", new_callable=AsyncMock, return_value=output):
+        with patch("agent.memory_feature.memory.Runner.run", new_callable=AsyncMock, return_value=output):
             context = await self.contextualize("上次 GMV 为什么下降的分析，换成订单量")
         self.assertEqual(context.clarification, "Which earlier analysis do you mean?")
 
     async def test_model_failure_falls_back_to_the_question_as_asked(self):
         await self.store.add(turn("r1", "上周 GMV 是多少？"))
-        with patch("agent.memory_agent.memory.Runner.run", new_callable=AsyncMock, side_effect=OSError("down")):
+        with patch("agent.memory_feature.memory.Runner.run", new_callable=AsyncMock, side_effect=OSError("down")):
             context = await self.contextualize("为什么下降了？")
         self.assertEqual((context.question, context.rewritten), ("为什么下降了？", False))
 
@@ -135,7 +146,7 @@ class PlannerMemoryTests(MemoryTestCase):
         handlers = self.handlers()
         first = await run_planner("上周 GMV 是多少？", chat_id="c1", user_id="u1", **handlers)
         output = model_output(question="上周订单量是多少？", used=[first.request_id])
-        with patch("agent.memory_agent.memory.Runner.run", new_callable=AsyncMock, return_value=output):
+        with patch("agent.memory_feature.memory.Runner.run", new_callable=AsyncMock, return_value=output):
             second = await run_planner("那订单量呢？", chat_id="c1", user_id="u1", **handlers)
 
         self.assertIsNone(first.interpreted_question)
@@ -152,7 +163,7 @@ class PlannerMemoryTests(MemoryTestCase):
         handlers = self.handlers()
         await self.store.add(turn("a1", "上周 GMV 为什么下降？", chat_id="old", intent="attribution", metrics=["paid_gmv"]))
         output = model_output(clarification="Which earlier analysis do you mean?")
-        with patch("agent.memory_agent.memory.Runner.run", new_callable=AsyncMock, return_value=output):
+        with patch("agent.memory_feature.memory.Runner.run", new_callable=AsyncMock, return_value=output):
             result = await run_planner("上次那个分析换成订单量", chat_id="c1", user_id="u1", **handlers)
         self.assertEqual((result.status, result.stage), ("needs_clarification", "memory"))
         handlers["route"].assert_not_awaited()

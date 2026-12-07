@@ -51,6 +51,9 @@ class MemoryStore(Protocol):
     async def user_turns(self, user_id: str, limit: int) -> list[Turn]:
         """The user's latest turns across all chats, newest first."""
 
+    async def delete_turns(self, user_id: str, chat_id: str | None = None) -> int:
+        """Forget one chat of the user, or all of the user's turns when chat_id is None."""
+
 
 class FileStore:
     """JSON lines on local disk. Fine for one process; not for Cloud Run."""
@@ -82,6 +85,27 @@ class FileStore:
         turns = await asyncio.to_thread(self._read)
         mine = [t for t in turns if t.user_id == user_id]
         return sorted(mine, key=lambda t: t.created_at, reverse=True)[:limit]
+
+    def _delete(self, user_id: str, chat_id: str | None) -> int:
+        if not self.path.exists():
+            return 0
+        kept, removed = [], 0
+        for line in self.path.read_text().splitlines():
+            if not line.strip():
+                continue
+            turn = Turn.model_validate_json(line)
+            if turn.user_id == user_id and (chat_id is None or turn.chat_id == chat_id):
+                removed += 1
+            else:
+                kept.append(line)
+        if removed:
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text("".join(line + "\n" for line in kept))
+            tmp.replace(self.path)
+        return removed
+
+    async def delete_turns(self, user_id: str, chat_id: str | None = None) -> int:
+        return await asyncio.to_thread(self._delete, user_id, chat_id)
 
 
 class FirestoreStore:
@@ -123,6 +147,20 @@ class FirestoreStore:
                  .order_by("created_at", direction=self._firestore.Query.DESCENDING).limit(limit))
         now = _now()
         return [turn for turn in [self._turn(doc) async for doc in query.stream()] if turn.expire_at > now]
+
+    async def delete_turns(self, user_id: str, chat_id: str | None = None) -> int:
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        query = self._turns(user_id)
+        if chat_id is not None:
+            query = query.where(filter=FieldFilter("chat_id", "==", chat_id))
+        refs = [doc.reference async for doc in query.stream()]
+        for i in range(0, len(refs), 400):  # a Firestore batch takes at most 500 writes
+            batch = self.db.batch()
+            for ref in refs[i:i + 400]:
+                batch.delete(ref)
+            await batch.commit()
+        return len(refs)
 
 
 _default: MemoryStore | None = None
