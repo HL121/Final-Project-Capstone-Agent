@@ -229,7 +229,8 @@ def _report_requested(question: str, inferred: bool = False) -> bool:
     return bool(_REPORT.search(remainder)) or (inferred and not declined_count)
 
 
-def _metric_names(question: str, metrics: dict[str, str]) -> set[str]:
+def _metric_mentions(question: str, metrics: dict[str, str]) -> list[tuple[int, int, str]]:
+    """Keep spans so routing can distinguish a target from cohort qualifiers."""
     matches = []
     for name in metrics:
         names = {name, name.replace("_", " "), *_METRIC_ALIASES.get(name, ())}
@@ -241,7 +242,28 @@ def _metric_names(question: str, metrics: dict[str, str]) -> set[str]:
     for start, end, name in sorted(matches, key=lambda match: (match[0], -(match[1] - match[0]), match[2])):
         if not selected or start >= selected[-1][1]:
             selected.append((start, end, name))
-    return {name for _, _, name in selected}
+    return selected
+
+
+def _metric_names(question: str, metrics: dict[str, str]) -> set[str]:
+    # Memory still needs all mentioned metrics, including contextual mentions.
+    return {name for _, _, name in _metric_mentions(question, metrics)}
+
+
+_ORDER_COHORT_PREFIX = re.compile(r"\b(?:for|from|of|among|on)\s+(?:the\s+)?$", re.IGNORECASE)
+_ORDER_COHORT_SUFFIX = re.compile(r"\s+(?:placed|created|submitted|made)\b", re.IGNORECASE)
+_METRIC_COORDINATION = re.compile(r"\s*(?:和|与|及|以及|、|&|and|or|或)\s*", re.IGNORECASE)
+
+
+def _analysis_metric_mentions(question: str, metrics: dict[str, str]) -> list[tuple[int, int, str]]:
+    """Remove only unambiguous cohort uses, never explicit order-count targets."""
+    mentions = _metric_mentions(question, metrics)
+    if not any(name != 'orders' for _, _, name in mentions):
+        return mentions
+    return [(start, end, name) for start, end, name in mentions
+            if not (name == 'orders' and question[start:end].lower() == 'orders'
+                    and _ORDER_COHORT_PREFIX.search(question[:start])
+                    and _ORDER_COHORT_SUFFIX.match(question[end:]))]
 
 
 def _known_window(question: str, periods: dict[str, list[str]]) -> tuple[date, date] | None:
@@ -350,6 +372,16 @@ or briefing; this can accompany either supported intent. This router doesn't wri
 answer questions, issue SQL, or investigate events. For actions, forecasts, causal questions
 unrelated to metric changes, and out-of-domain requests use unsupported.
 
+For attribution, identify the requested analysis target, not every metric-like noun mentioned.
+"For orders placed/created during ..." defines the order cohort; it does not request an
+order-count investigation. Denominators, formula components and exclusions explain the
+metric definition unless independently requested. For example, "cancellation rate by order
+value for orders placed ..." targets cancel_rate; "net GMV ... after cancellations and
+returns" targets net_gmv, not orders, cancel_rate or return_rate. Preserve this cohort and
+all supplied exclusions when resolving the task. Do not infer another metric from these
+qualifiers. If the user actually asks to investigate two independent metrics and the
+request has not been split upstream, ask which metric to investigate; never silently pick
+one. If the target remains ambiguous, ask a focused clarification.
 For attribution, identify one exact registry metric. Plain GMV uses paid_gmv where present.
 Require an explicit or unambiguous relative time range. Ask a focused question when metric
 or dates are ambiguous. Attribution supports one day or any ordered period. Use UTC and an
@@ -420,9 +452,17 @@ async def route_question(question: str, *, analysis_end: date, metrics: dict[str
     if _INTERPRETATION_HINT.search(question):
         return await _route_with_vertex(question, analysis_end, metrics, periods)
     if cause and _CHANGE.search(question):
-        candidates = _metric_names(question, metrics)
+        mentions = _analysis_metric_mentions(question, metrics)
+        candidates = {name for _, _, name in mentions}
         if len(candidates) > 1:
-            return _clarify(question, "Which metric should I investigate first?")
+            coordinated = all(left[2] != right[2] and
+                              _METRIC_COORDINATION.fullmatch(question[left[1]:right[0]])
+                              for left, right in zip(mentions, mentions[1:]))
+            if coordinated:
+                return _clarify(question, "Which metric should I investigate first?")
+            # Formula/cohort language can mention several measures without asking for
+            # several investigations. Let the semantic router resolve these cases.
+            return await _route_with_vertex(question, analysis_end, metrics, periods)
         baseline = None
         try:
             window = _known_window(question, periods)

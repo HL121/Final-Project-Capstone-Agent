@@ -48,10 +48,11 @@ class CauseSelection(BaseModel):
 
 
 class Decision(BaseModel):
-    action: Literal["decompose", "drilldown", "events", "finish"]
+    action: Literal["decompose", "drilldown", "cross_drilldown", "events", "verify_event", "finish"]
     metric: str = ""
     dimension: str = ""
     value: str = ""
+    event_id: str = ""
     reason: str = ""
     decomposition: str = "primary"
     parent_step_id: str = ""
@@ -74,6 +75,8 @@ class AttributionResult(BaseModel):
     anomaly: dict[str, Any] = Field(default_factory=dict)
     path: list[dict[str, Any]] = Field(default_factory=list)
     root_causes: list[dict[str, Any]] = Field(default_factory=list)
+    numerical_drivers: list[dict[str, Any]] = Field(default_factory=list)
+    business_evidence_status: str = "not_checked"
     ruled_out: list[dict[str, Any]] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
     event_searches: list[dict[str, Any]] = Field(default_factory=list)

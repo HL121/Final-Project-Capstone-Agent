@@ -25,6 +25,10 @@ async def investigate(task, metrics_call, events_call, decide):
         if task.trigger == "patrol" and inv.result.anomaly["state"] != "ANOMALOUS":
             inv.result.status = "no_anomaly" if inv.result.anomaly["state"] == "NORMAL" else "inconclusive"
             return inv.result
+        try:
+            await inv.screen_dimensions()  # code-only scan; never fatal
+        except Exception:  # noqa: BLE001 - the model can still drill manually
+            logger.exception("Dimension screen failed")
         feedback, seen = [], set()
         for _ in range(task.max_steps):
             decision = await decide({**inv.snapshot(), "feedback": feedback[-3:]})
@@ -35,18 +39,37 @@ async def investigate(task, metrics_call, events_call, decide):
                 except ValueError as exc:
                     feedback.append(str(exc))
                     continue
-            key = (decision.action, decision.metric, decision.dimension, decision.value,
-                   decision.decomposition, decision.parent_step_id, decision.parent_value, decision.step_id)
+            # Normalize away fields an action ignores, so a reworded repeat is still a repeat.
+            if decision.action == "verify_event":
+                key = (decision.action, decision.step_id, decision.event_id)
+            elif decision.action == "events":
+                key = (decision.action, decision.metric, decision.dimension, decision.value, decision.step_id)
+            else:
+                key = (decision.action, decision.metric, decision.dimension, decision.value,
+                       decision.decomposition, decision.parent_step_id, decision.parent_value)
             if key in seen:
-                feedback.append("This action was already attempted; choose another action or finish.")
+                done = inv.event_records.get((decision.step_id, decision.event_id), {}).get("scope_validation")
+                feedback.append("This action was already attempted" +
+                                (f" (verify_event result: {done.get('status')}; see verified_events)" if done else "")
+                                + "; do not repeat it. Choose another action or finish.")
                 continue
             seen.add(key)
             try:
                 if decision.action == "decompose":
                     await inv.decompose(decision.metric, decision.reason, decision.decomposition)
-                elif decision.action == "drilldown":
-                    await inv.drilldown(decision.metric, decision.dimension, decision.reason,
-                                        decision.parent_step_id, decision.parent_value)
+                elif decision.action in ('drilldown','cross_drilldown'):
+                    parent,value=decision.parent_step_id,decision.parent_value
+                    step=next((s for s in inv.result.path if s['step_id']==parent),None)
+                    if decision.action=='cross_drilldown' and not parent:
+                        raise ValueError('cross_drilldown requires a parent from valid_cross_parents.')
+                    if decision.action=='drilldown' and step and step['kind']=='decompose' and value in ('',decision.metric):
+                        # A decomposition identifies a metric, not a population filter.
+                        # The common legacy spelling therefore unambiguously means first-level.
+                        parent,value='',''
+                        inv.result.decision_trace[-1]['normalization']='Removed decomposition reference; executed an unfiltered first-level drilldown.'
+                    await inv.drilldown(decision.metric, decision.dimension, decision.reason,parent,value)
+                elif decision.action=='verify_event':
+                    await inv.verify_event(decision.step_id,decision.event_id)
                 elif decision.action == "events":
                     await inv.events(decision.metric, decision.dimension, decision.value, decision.step_id)
             except ValueError as exc:
@@ -63,6 +86,10 @@ async def investigate(task, metrics_call, events_call, decide):
         logger.exception("Attribution investigation failed")
         inv.result.status = "error" if not inv.result.anomaly else "inconclusive"
         inv.result.limitations.append("Investigation interrupted by a model or MCP failure; collected evidence is preserved.")
+    if not inv.result.numerical_drivers and any(s['kind']=='drilldown' for s in inv.result.path):
+        status=inv.result.status
+        inv.finish([])
+        inv.result.status=status  # Preserve the interruption/budget signal, not a false success.
     inv.result.query_ids = list(dict.fromkeys(inv.result.query_ids))
     return inv.result
 

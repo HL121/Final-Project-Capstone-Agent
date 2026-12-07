@@ -229,3 +229,72 @@ class PlannerRoutingTests(IsolatedAsyncioTestCase):
                     result = await split_question(question)
                 self.assertEqual(result.parts, parts)
                 runner.assert_awaited_once()
+
+
+class TargetMetricContextTests(IsolatedAsyncioTestCase):
+    metrics = {**METRICS, 'cancel_rate': 'Cancellation amount / gross GMV',
+               'return_rate': 'Returned amount / paid GMV', 'gross_gmv': 'Gross order value',
+               'sessions': 'Website sessions', 'conversion_rate': 'Purchasing sessions / sessions'}
+
+    def test_contextual_orders_are_not_targets_but_memory_keeps_mentions(self):
+        from agent.planner_agent.planner_routing import _analysis_metric_mentions, _metric_names
+        questions = (
+            ('cancel_rate', 'Why did the cancellation rate by order value change for orders placed during February 17, 2025 through February 23, 2025?'),
+            ('net_gmv', 'Why did net GMV change for orders placed during September 22, 2025 through September 28, 2025, after cancellations and returns?'),
+            ('return_rate', 'Why did the return rate by sales amount change for orders placed during August 10, 2026 through August 16, 2026?'),
+        )
+        for metric, question in questions:
+            with self.subTest(metric=metric):
+                self.assertEqual({m[2] for m in _analysis_metric_mentions(question,self.metrics)}, {metric})
+                self.assertIn('orders', _metric_names(question,self.metrics))
+
+    async def test_original_three_questions_reach_semantic_router(self):
+        cases = (
+            ('cancel_rate','February 17, 2025 through February 23, 2025','2025-02-17','2025-02-24',
+             'Why did the cancellation rate by order value change for orders placed during {period}?'),
+            ('net_gmv','September 22, 2025 through September 28, 2025','2025-09-22','2025-09-29',
+             'Why did net GMV change for orders placed during {period}, after cancellations and returns?'),
+            ('return_rate','August 10, 2026 through August 16, 2026','2026-08-10','2026-08-17',
+             'Why did the return rate by sales amount change for orders placed during {period}?'),
+        )
+        for metric,period,start,end,template in cases:
+            question=template.format(period=period)
+            decision=RouteDecision(intent='attribution',metric=metric,start=start,end=end)
+            with self.subTest(metric=metric), patch('agent.planner_agent.planner_routing._route_with_vertex',new_callable=AsyncMock,return_value=decision) as fallback:
+                result=await route_question(question,analysis_end=ANALYSIS_END,metrics=self.metrics)
+                self.assertEqual(result,decision)
+                fallback.assert_awaited_once()
+                self.assertEqual(fallback.await_args.args[0],question)
+
+    async def test_iso_cohort_dates_route_without_extra_model_calls(self):
+        for metric,label in [('cancel_rate','cancellation rate'),('return_rate','return rate'),('net_gmv','net GMV')]:
+            with self.subTest(metric=metric), patch('agent.planner_agent.planner_routing._route_with_vertex',new_callable=AsyncMock) as fallback:
+                result=await route_question(f'Why did {label} change for orders placed from 2025-02-17 to 2025-02-23?',analysis_end=ANALYSIS_END,metrics=self.metrics)
+                self.assertEqual(result.metric,metric)
+                self.assertEqual((result.start,result.end),(date(2025,2,17),date(2025,2,24)))
+                fallback.assert_not_awaited()
+
+    async def test_true_multi_metric_request_still_needs_clarification(self):
+        with patch('agent.planner_agent.planner_routing._route_with_vertex',new_callable=AsyncMock) as fallback:
+            result=await route_question('Why did net GMV and orders decline last week?',analysis_end=ANALYSIS_END,metrics=self.metrics)
+        self.assertEqual(result.intent,'needs_clarification')
+        fallback.assert_not_awaited()
+
+    async def test_formula_mentions_use_semantic_resolution_not_automatic_clarification(self):
+        question='Why did cancel_rate change last week, using gross_gmv as the denominator?'
+        decision=RouteDecision(intent='attribution',metric='cancel_rate',start='2026-11-16',end='2026-11-23')
+        with patch('agent.planner_agent.planner_routing._route_with_vertex',new_callable=AsyncMock,return_value=decision) as fallback:
+            result=await route_question(question,analysis_end=ANALYSIS_END,metrics=self.metrics)
+        self.assertEqual(result.metric,'cancel_rate');fallback.assert_awaited_once()
+
+    async def test_orders_as_actual_target_is_preserved(self):
+        for question in ('Why did orders placed last week decline?', 'Why did the number of orders fall last week?'):
+            result=await route_question(question,analysis_end=ANALYSIS_END,metrics=self.metrics)
+            self.assertEqual(result.metric,'orders')
+
+    async def test_conjunction_inside_definition_is_not_a_target_list(self):
+        question='Why did net_gmv change last week, based on gross_gmv and cancel_rate?'
+        decision=RouteDecision(intent='attribution',metric='net_gmv',start='2026-11-16',end='2026-11-23')
+        with patch('agent.planner_agent.planner_routing._route_with_vertex',new_callable=AsyncMock,return_value=decision) as fallback:
+            result=await route_question(question,analysis_end=ANALYSIS_END,metrics=self.metrics)
+        self.assertEqual(result.metric,'net_gmv');fallback.assert_awaited_once()

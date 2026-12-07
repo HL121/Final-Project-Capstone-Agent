@@ -20,10 +20,11 @@ from typing import Any
 
 
 def format_number(value: float, unit: str) -> str:
+    if unit == "pp":
+        return f"{value * 100:.2f} percentage points"
     if unit == "pct":
-        # Two decimals below 10% so small rates stay distinguishable (8.20% vs 8.24%).
-        digits = 2 if abs(value) < 0.1 else 1
-        return f"{value * 100:.{digits}f}%"
+        # Always two decimals so levels, relative changes and shares read precisely (24.23%).
+        return f"{value * 100:.2f}%"
     if unit == "currency":
         sign = "-" if value < 0 else ""
         amount = abs(value)
@@ -165,6 +166,16 @@ def resolve_chart(chart, block: dict[str, Any], chart_id: str) -> dict[str, Any]
         entry["vega_lite"] = multi_bar_spec(chart, [r for r in records if r.get(chart.y) is not None])
     else:
         entry["vega_lite"] = bar_spec(chart, [r for r in records if r.get(chart.y) is not None])
+    if chart.unit=='pp' and entry['vega_lite']:
+        def patch_axes(node):
+            if isinstance(node,dict):
+                if node.get('type')=='quantitative' and isinstance(node.get('axis'),dict):
+                    node['axis'].pop('format',None)
+                    node['axis']['labelExpr']="format(datum.value * 100, '.2~f') + ' pp'"
+                for value in node.values():patch_axes(value)
+            elif isinstance(node,list):
+                for value in node:patch_axes(value)
+        patch_axes(entry['vega_lite'])
     return entry
 
 

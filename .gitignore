@@ -7,4 +7,5 @@ __pycache__/
 *.duckdb.wal
 .DS_Store
 logs/
-evaluation/
+evaluation/benchmark_creation/
+evaluation/runs/

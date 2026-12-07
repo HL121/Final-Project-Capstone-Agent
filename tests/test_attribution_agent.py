@@ -218,13 +218,220 @@ class InvestigationTests(IsolatedAsyncioTestCase):
         await inv.check_anomaly()
         await inv.drilldown("sessions", "browser")
         cause = CauseSelection(step_id="step_1", item_name="Safari", reason="test")
-        with self.assertRaises(ValueError):
-            inv.finish([cause])
+        # A measured driver may be kept before its events are checked, but is labelled as unchecked.
+        unchecked = inv.finish([cause])
+        self.assertEqual(unchecked.root_causes[0]["event_check_status"], "not_checked")
+        self.assertEqual(unchecked.business_evidence_status, "not_checked")
+        self.assertTrue(any("not had their public events checked" in l for l in unchecked.limitations))
         await inv.events("sessions", "browser", "Safari")
         for eid in ["invented", "evt_b"]:
             with self.assertRaises(ValueError):
                 inv.finish([cause.model_copy(update={"event_ids": [eid]})])
         self.assertEqual(inv.finish([cause]).root_causes[0]["confidence"], "numerical_driver_only")
+
+    async def test_empty_finish_preserves_site_wide_numerical_drivers(self):
+        inv = Investigation(self.task, self.metric, self.events)
+        await inv.check_anomaly()
+        first = await inv.drilldown("sessions", "browser")
+        await inv.drilldown("sessions", "session_channel", parent_step_id=first["step_id"], parent_value="Safari")
+        result = inv.finish([])
+        self.assertEqual(result.status, "ok")
+        self.assertTrue(result.numerical_drivers)
+        # The fallback uses the depth-1 step, not the latest (local) cross-drilldown.
+        self.assertTrue(all(c["step_id"] == first["step_id"] for c in result.numerical_drivers))
+        self.assertTrue(all(c["business_cause_confirmed"] is False for c in result.numerical_drivers))
+
+    async def test_loop_keeps_drivers_when_budget_runs_out(self):
+        decisions = iter([Decision(action="drilldown", metric="sessions", dimension="browser")])
+
+        async def decide(snapshot):
+            return next(decisions, Decision(action="drilldown", metric="sessions", dimension="browser"))
+
+        task = self.task.model_copy(update={"max_steps": 3})
+        result = await investigate(task, self.metric, self.events, decide)
+        self.assertTrue(result.numerical_drivers)
+        self.assertEqual(result.numerical_drivers[0]["name"], "Safari")
+
+    async def test_drilldown_parent_rules(self):
+        seen = []
+        decisions = iter([
+            Decision(action="cross_drilldown", metric="sessions", dimension="browser"),
+            Decision(action="drilldown", metric="sessions", dimension="browser"),
+            Decision(action="cross_drilldown", metric="sessions", dimension="session_channel",
+                     parent_step_id="step_1", parent_value="Safari"),
+            Decision(action="finish")])
+
+        async def decide(snapshot):
+            seen.append(snapshot)
+            return next(decisions)
+
+        result = await investigate(self.task, self.metric, self.events, decide)
+        self.assertIn("cross_drilldown requires a parent", " ".join(seen[1]["feedback"]))
+        self.assertEqual(seen[2]["valid_cross_parents"][0]["step_id"], "step_1")
+        self.assertEqual(seen[2]["valid_cross_parents"][0]["next_dimensions"], ["session_channel"])
+        self.assertEqual([s.get("depth", 1) for s in result.path if s["kind"] == "drilldown"], [1, 2])
+
+    async def test_identical_public_events_are_grouped_as_ambiguous(self):
+        async def events(name, args):
+            same = {"scope": {"browser": ["Safari"]}, "title": "Checkout release",
+                    "start_at": "2026-10-12T00:00:00Z"}
+            return {"events": [{"event_id": "evt_x", **same}, {"event_id": "evt_y", **same}]}
+        inv = Investigation(self.task, self.metric, events)
+        await inv.check_anomaly()
+        await inv.drilldown("sessions", "browser")
+        record = await inv.events("sessions", "browser", "Safari")
+        self.assertTrue(all(e["indistinguishable_event_ids"] == ["evt_x", "evt_y"] for e in record["events"]))
+        result = inv.finish([CauseSelection(step_id="step_1", item_name="Safari",
+                                            event_ids=["evt_x"], reason="t")])
+        self.assertEqual(result.root_causes[0]["confidence"], "candidate_ambiguous_identity")
+        self.assertEqual(result.business_evidence_status, "ambiguous")
+
+    async def test_other_dimension_event_requires_scope_verification(self):
+        async def events(name, args):
+            return {"events": [{"event_id": "evt_ch", "scope": {"session_channel": ["YouTube"]},
+                                "title": "Channel change", "start_at": "2026-10-12T00:00:00Z"}]}
+        inv = Investigation(self.task, self.metric, events)
+        await inv.check_anomaly()
+        await inv.drilldown("sessions", "browser")
+        record = await inv.events("sessions", "browser", "Safari")
+        self.assertEqual(record["events"][0]["scope_match"], "other_dimension_unverified")
+        cause = CauseSelection(step_id="step_1", item_name="Safari", event_ids=["evt_ch"], reason="t")
+        self.assertEqual(inv.finish([cause]).root_causes[0]["confidence"], "candidate_scope_unverified")
+        before = len(self.calls)
+        check = await inv.verify_event("step_1", "evt_ch")
+        filters = [a.get("filters") for n, a in self.calls[before:] if n == "query_metric"]
+        scope = {"browser": ["Safari"], "session_channel": ["YouTube"]}
+        self.assertIn(scope, filters)
+        # Any other query is the specificity drill inside the selected slice.
+        self.assertTrue(all(f in (scope, {"browser": ["Safari"]}) for f in filters), filters)
+        self.assertIn(check["status"], ("supported", "inconclusive", "not_disproportionate"))
+        self.assertIn("not proof", check["interpretation"])
+        with self.assertRaises(ValueError):
+            await inv.verify_event("step_1", "invented")
+
+    async def test_dimension_screen_ranks_without_adding_evidence(self):
+        inv = Investigation(self.task, self.metric, self.events)
+        await inv.check_anomaly()
+        ids_before = list(inv.result.query_ids)
+        rows = await inv.screen_dimensions()
+        self.assertEqual({r["dimension"] for r in rows}, {"browser", "session_channel"})
+        self.assertEqual(rows[0]["slice"], "Safari")
+        self.assertIn("excess", rows[0])
+        self.assertEqual(inv.result.path, [])
+        self.assertEqual(inv.result.query_ids, ids_before)
+        self.assertNotIn("_items", inv.snapshot()["dimension_screen"]["sessions"][0])
+        step = await inv.drilldown("sessions", "browser")  # reuses cached queries
+        self.assertTrue(set(step["query_ids"]) <= set(inv.result.query_ids))
+
+    async def test_screen_prefers_disproportionate_over_large_slices(self):
+        async def metric(name, args):
+            if name == "get_metric":
+                return {"analysis_end": "2026-11-26", "aggregation_type": "additive",
+                        "dimensions": [{"name": "browser"}, {"name": "category"}]}
+            current = args["start"] == self.task.start.isoformat()
+            data = {"browser": {"Chrome": (80, 64), "Safari": (20, 16)},       # change follows size
+                    "category": {"Jeans": (10, 2), "Other": (90, 78)}}  # Jeans: 10% of size, 40% of drop
+            if args.get("dimension"):
+                rows = [{"dimension_value": k, "value": v[1] if current else v[0]}
+                        for k, v in data[args["dimension"]].items()]
+            else:
+                rows = [{"dimension_value": None, "value": 80 if current else 100}]
+            return {"query_id": str(args), "rows": rows}
+        inv = Investigation(self.task, metric, self.events)
+        await inv.check_anomaly()
+        rows = await inv.screen_dimensions()
+        self.assertEqual((rows[0]["dimension"], rows[0]["slice"]), ("category", "Jeans"))
+        self.assertGreater(rows[0]["excess"], rows[1]["excess"])
+
+    async def test_repeated_verify_event_is_blocked_with_its_result(self):
+        async def events(name, args):
+            return {"events": [{"event_id": "evt_ch", "scope": {"session_channel": ["YouTube"]},
+                                "title": "Channel change", "start_at": "2026-10-12T00:00:00Z"}]}
+        seen = []
+        decisions = iter([
+            Decision(action="drilldown", metric="sessions", dimension="browser"),
+            Decision(action="events", metric="sessions", dimension="browser", value="Safari", step_id="step_1"),
+            Decision(action="verify_event", step_id="step_1", event_id="evt_ch", metric="sessions"),
+            Decision(action="verify_event", step_id="step_1", event_id="evt_ch", metric="other wording"),
+            Decision(action="finish")])
+
+        async def decide(snapshot):
+            seen.append(snapshot)
+            return next(decisions)
+        await investigate(self.task, self.metric, events, decide)
+        self.assertIn("verify_event result", seen[-1]["feedback"][-1])
+        self.assertEqual(seen[-1]["verified_events"][0]["event_id"], "evt_ch")
+        self.assertNotIn("daily_trend", seen[-1]["event_searches"][0]["events"][0]["scope_validation"])
+
+    def specificity_metric(self, safari_drop):
+        """Jeans by browser: Safari is 25% of Jeans; Jeans falls 40 -> 20 overall."""
+        async def metric(name, args):
+            if name == "get_metric":
+                return {"analysis_end": "2026-11-26", "aggregation_type": "additive",
+                        "dimensions": [{"name": "category"}, {"name": "browser"}]}
+            current = args["start"] == self.task.start.isoformat()
+            safari = (10, 10 - safari_drop)
+            chrome = (30, 30 - (20 - safari_drop))
+            if args.get("grain") == "day":
+                day, end, rows = date.fromisoformat(args["start"]), date.fromisoformat(args["end"]), []
+                while day < end:
+                    rows.append({"date": day.isoformat(), "dimension_value": None,
+                                 "value": 1 if day >= date(2026, 10, 12) else 5})
+                    day += timedelta(days=1)
+                return {"query_id": "trend" + str(args), "rows": rows}
+            if args.get("dimension") == "browser":
+                rows = [{"dimension_value": "Safari", "value": safari[1] if current else safari[0]},
+                        {"dimension_value": "Chrome", "value": chrome[1] if current else chrome[0]}]
+            elif args.get("dimension") == "category":
+                rows = [{"dimension_value": "Jeans", "value": 20 if current else 40},
+                        {"dimension_value": "Other", "value": 60}]
+            elif args.get("filters", {}).get("browser"):
+                rows = [{"dimension_value": None, "value": safari[1] if current else safari[0]}]
+            elif args.get("filters"):
+                rows = [{"dimension_value": None, "value": 20 if current else 40}]
+            else:
+                rows = [{"dimension_value": None, "value": 80 if current else 100}]
+            return {"query_id": str(args), "rows": rows}
+        return metric
+
+    async def specificity_check(self, safari_drop):
+        async def events(name, args):
+            return {"events": [{"event_id": "evt_safari", "scope": {"browser": ["Safari"]},
+                                "title": "Checkout release", "start_at": "2026-10-12T00:00:00Z"}]}
+        inv = Investigation(self.task, self.specificity_metric(safari_drop), events)
+        await inv.check_anomaly()
+        await inv.drilldown("sessions", "category")
+        await inv.events("sessions", "category", "Jeans")
+        return inv, await inv.verify_event("step_1", "evt_safari")
+
+    async def test_event_moving_with_its_slice_is_not_disproportionate(self):
+        # Safari is 25% of Jeans and takes 25% of its drop: no extra explanation.
+        inv, check = await self.specificity_check(safari_drop=5)
+        self.assertEqual(check["status"], "not_disproportionate")
+        self.assertAlmostEqual(check["specificity"]["excess"], 0)
+        with self.assertRaisesRegex(ValueError, "not specific"):
+            inv.finish([CauseSelection(step_id="step_1", item_name="Jeans",
+                                       event_ids=["evt_safari"], reason="t")])
+
+    async def test_event_concentrating_the_change_is_supported(self):
+        # Safari is 25% of Jeans but takes 75% of its drop.
+        _, check = await self.specificity_check(safari_drop=15)
+        self.assertEqual(check["status"], "supported")
+        self.assertAlmostEqual(check["specificity"]["excess"], 0.5)
+
+    async def test_verify_event_flags_better_event_scope_slice(self):
+        async def events(name, args):
+            return {"events": [{"event_id": "evt_ch", "scope": {"session_channel": ["YouTube"]},
+                                "title": "Channel change", "start_at": "2026-10-12T00:00:00Z"}]}
+        inv = Investigation(self.task, self.metric, events)
+        await inv.check_anomaly()
+        await inv.screen_dimensions()
+        inv.screens["sessions"] = [{"dimension": "session_channel", "_items": {"YouTube": 1.5}}]
+        await inv.drilldown("sessions", "browser")
+        await inv.events("sessions", "browser", "Safari")
+        check = await inv.verify_event("step_1", "evt_ch")
+        self.assertEqual(check["status"], "better_localized_by_event_scope")
+        self.assertEqual(check["relocalize"]["dimension"], "session_channel")
 
     async def test_cache_and_reachability(self):
         inv = Investigation(self.task, self.metric, self.events)

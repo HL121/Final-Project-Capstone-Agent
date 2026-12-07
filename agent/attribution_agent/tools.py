@@ -1,12 +1,18 @@
 """Analysis operations over injected MCP callers; all numbers are calculated here."""
 
 import statistics
+import json
 from datetime import date, timedelta
 
 from .baseline import select_baselines
 from .calculations import compare, finite, decompose_changes, rate_effects
 from .models import AttributionResult, AttributionTask, Period
 from .timing import INITIAL, LATER, UNVERIFIED, classify_event, daily_series, find_onset
+
+
+# An event population must exceed its size share of a slice's change by this much
+# (5 percentage points of the change) to count as specific to the change.
+SPECIFICITY_MARGIN = 0.05
 
 
 class Investigation:
@@ -20,6 +26,8 @@ class Investigation:
         self.history = []
         self.method = ""
         self.event_records = {}
+        self.screens = {}
+        self._screening = False
 
     async def definition(self, metric):
         if metric not in self.reachable:
@@ -43,7 +51,8 @@ class Investigation:
             if not payload.get("query_id") or not isinstance(payload.get("rows"), list):
                 raise ValueError("Metric query returned incomplete evidence.")
             self.cache[key] = payload
-            self.result.query_ids.append(payload["query_id"])
+        if self.cache[key]["query_id"] not in self.result.query_ids and not self._screening:
+            self.result.query_ids.append(self.cache[key]["query_id"])
         return self.cache[key]
 
     async def observations(self, metric, dimension=None, filters=None):
@@ -197,14 +206,65 @@ class Investigation:
                          "other factors and is a different quantity.")}
 
     async def drilldown(self, metric, dimension, reason="", parent_step_id="", parent_value=""):
+        return self.add_step(await self._drill(metric, dimension, reason, parent_step_id, parent_value))
+
+    async def screen_dimensions(self, metric=None):
+        """Rank every allowed first-level dimension of a metric by how concentrated its change is.
+
+        A cheap, code-only scan (no model call, no path step): it shows the model where the
+        change sits before it spends steps, so it does not stop at the first two dimensions it
+        happens to try. Screened queries enter the evidence only if a real drilldown reuses them.
+        """
+        metric = metric or self.task.metric
+        if metric in self.screens:
+            return self.screens[metric]
+        meta = await self.definition(metric)
+        rows = []
+        self._screening = True
+        try:
+            for dimension in [d["name"] for d in meta.get("dimensions", [])]:
+                try:
+                    step = await self._drill(metric, dimension)
+                except ValueError as exc:
+                    rows.append({"dimension": dimension, "error": str(exc)})
+                    continue
+                items = step["items"]
+                # Population share of each slice in the baseline: the denominator weight for
+                # rates, the baseline level for additive metrics. A slice that takes far more
+                # of the change than its size is a localized driver; a big slice taking a big
+                # share of the change only reflects its size (e.g. the dominant browser).
+                weighted = any("baseline_weight" in i for i in items)
+                sizes = {i["name"]: (i.get("baseline_weight") if weighted else i.get("baseline_value")) or 0
+                         for i in items}
+                total_size = sum(abs(v) for v in sizes.values())
+                best = None
+                for i in items:
+                    share = i["contribution_share"]
+                    if share is None or not total_size:
+                        continue
+                    population = abs(sizes[i["name"]]) / total_size
+                    excess = share - population
+                    if best is None or excess > best["excess"]:
+                        best = {"slice": i["name"], "contribution_share": share,
+                                "population_share": population, "excess": excess}
+                rows.append({"dimension": dimension, "slices": len(items), **(best or {}),
+                             "_items": {i["name"]: i["contribution_share"] for i in items}})
+        finally:
+            self._screening = False
+        rows.sort(key=lambda r: -(r.get("excess") if r.get("excess") is not None else -9))
+        self.screens[metric] = rows
+        return rows
+
+    async def _drill(self, metric, dimension, reason="", parent_step_id="", parent_value="", filters=None):
+        """One drilldown computation. `filters` (internal) drills inside a population directly."""
         meta = await self.definition(metric)
         if dimension not in {d["name"] for d in meta["dimensions"]}:
             raise ValueError("Dimension is not allowed for this metric.")
-        filters, depth = {}, 1
+        filters, depth = dict(filters or {}), 2 if filters else 1
         if parent_step_id:
             parent = next((p for p in self.result.path if p["step_id"] == parent_step_id), None)
             if not parent or parent["kind"] != "drilldown" or parent["metric"] != metric:
-                raise ValueError("Cross-drilldown requires a prior drilldown of the same metric.")
+                raise ValueError("Cross-drilldown requires an existing depth-1 DRILLDOWN of the same metric, not a decompose step. For a first-level drilldown leave parent_step_id and parent_value empty; see valid_cross_parents.")
             if parent.get("depth", 1) >= 2:
                 raise ValueError("At most two drilldown levels are allowed.")
             if dimension == parent["dimension"]:
@@ -297,7 +357,7 @@ class Investigation:
         items.sort(key=lambda i: (-abs(i["contribution"]), i["name"]))
         residual = target["absolute_change"] - sum(i["contribution"] for i in items)
         # Keep full evidence locally. The model sees a bounded preview in snapshot().
-        return self.add_step({"kind": "drilldown", "metric": metric, "dimension": dimension,
+        return ({"kind": "drilldown", "metric": metric, "dimension": dimension,
                               "items": items, "query_ids": list(dict.fromkeys(ids)), "reason": reason,
                               "depth": depth, "filters": filters, "parent_step_id": parent_step_id or None,
                               "parent_value": parent_value or None,
@@ -366,12 +426,112 @@ class Investigation:
                           "interpretation": "candidate association, not confirmed causation"})
             self.event_records[(step["step_id"], event["event_id"])] = found[-1]
             self.rule_out(step, item, found[-1])
+        # Opaque IDs cannot distinguish otherwise identical public evidence.
+        groups = {}
+        for event in found:
+            identity=json.dumps({k:v for k,v in event.items() if k not in
+                ('event_id','source_ref','scope_match','timing','role','interpretation')},sort_keys=True,default=str)
+            groups.setdefault(identity,[]).append(event)
+        for group in groups.values():
+            if len(group)>1:
+                for event in group:
+                    event['indistinguishable_event_ids']=sorted(e['event_id'] for e in group)
+                    event['identity_status']='indistinguishable_public_evidence'
         record = {"metric": metric, "dimension": dimension, "value": value,
                   "step_id": step["step_id"], "filters": filters,
                   "search_period": bounds, "lookback_days": 7, "events": found, "onset": onset,
                   "daily_trend": points, "query_ids": query_ids}
         self.result.event_searches.append(record)
         return record
+
+    async def verify_event(self, step_id, event_id):
+        """Validate an event's declared population using the original target metric."""
+        event=self.event_records.get((step_id,event_id))
+        step=next((s for s in self.result.path if s['step_id']==step_id and s['kind']=='drilldown'),None)
+        if event is None or step is None:raise ValueError('Retrieve this event for an existing slice first.')
+        search=next((r for r in self.result.event_searches if r['step_id']==step_id
+                     and any(e['event_id']==event_id for e in r['events'])),None)
+        if search is None:raise ValueError('No event-search evidence for the selected step.')
+        item=next(i for i in step['items'] if i['name']==search['value'])
+        selected={**step.get('filters',{}),step['dimension']:[item['slice']]}
+        declared=event.get('scope') or {}
+        if any(not set(v)&set(selected[d]) for d,v in declared.items() if d in selected):
+            event['scope_validation']={'status':'conflicting_scope'}
+            return event['scope_validation']
+        scope={**selected,**declared}
+        meta=await self.definition(self.task.metric)
+        allowed={d['name'] for d in meta['dimensions']}
+        if len(scope)>2 or not set(scope)<=allowed:
+            event['scope_validation']={'status':'unsupported_scope','requested_scope':scope,
+                'reason':'Cannot validate the full selected population within the registered two-dimension contract.'}
+            return event['scope_validation']
+        observations=await self.observations(self.task.metric,filters=scope)
+        measured=compare(self.scalar(observations[0]),[self.scalar(p) for p in observations[1:]])
+        period=Period(start=self.task.start-timedelta(days=7),end=self.task.end)
+        trend=await self.query(self.task.metric,period,grain='day',filters=scope)
+        points=trend['rows'];ids=[p['query_id'] for p in observations]+[trend['query_id']]
+        weighted=bool(meta.get('weight_metric'))
+        if weighted:
+            denominator=await self.query(meta['weight_metric'],period,grain='day',filters=scope)
+            sizes={p['date']:p['value'] for p in denominator['rows']}
+            points=[{**p,'denominator':sizes.get(p['date'])} for p in points]
+            ids.append(denominator['query_id'])
+        series=daily_series(points,period.start,period.end,weighted)
+        delta=measured['absolute_change'];direction=(delta>0)-(delta<0)
+        reference=measured['baseline_value'] if weighted else measured['baseline_value']/self.task.days
+        onset=find_onset(series,self.task.start,reference,direction,meta.get('unit'),weighted)
+        timing=classify_event(event,onset,series,direction)
+        driver=item.get('target_contribution')
+        same_direction=driver is not None and driver*delta>0
+        status='supported' if same_direction and timing['role']!=UNVERIFIED else 'inconclusive'
+        # The event's own dimension may localize the change better than the selected slice
+        # (e.g. a Jeans event checked inside a Chrome slice). Then the slice is the wrong
+        # explanation of the main change, even if the event is visible inside it.
+        relocalize=None
+        task_change=self.result.anomaly.get('absolute_change') or 0
+        selected_share=(driver/task_change) if driver is not None and abs(task_change)>1e-12 else None
+        screen={r['dimension']:r for r in self.screens.get(self.task.metric,[])}
+        for dim,values in declared.items():
+            if dim in selected or dim not in screen:continue
+            shares=screen[dim].get('_items',{})
+            best=max((shares.get(str(v)) or 0 for v in values),default=0)
+            if selected_share is not None and best>abs(selected_share)+1e-9:
+                relocalize={'dimension':dim,'values':values,'event_scope_share':best,
+                            'selected_slice_share':selected_share,
+                            'hint':f'Drill {self.task.metric} by {dim}: the event scope explains more of the change than the selected slice.'}
+                status='better_localized_by_event_scope'
+        # Specificity: the event population must take a larger share of the selected slice's
+        # change than its size. Otherwise the event scope only moved with the rest of the slice
+        # (e.g. Jeans rose on every browser, so a Safari release explains nothing extra).
+        specificity=None
+        if status=='supported':
+            for dim,values in declared.items():
+                if dim in selected:continue
+                inside=await self._drill(self.task.metric,dim,filters=selected)
+                ids+=inside['query_ids']
+                for qid in inside['query_ids']:
+                    if qid not in self.result.query_ids:self.result.query_ids.append(qid)
+                wanted={str(v) for v in values}
+                hits=[i for i in inside['items'] if i['name'] in wanted]
+                weighted_items=any('baseline_weight' in i for i in inside['items'])
+                size=lambda i:abs((i.get('baseline_weight') if weighted_items else i.get('baseline_value')) or 0)
+                total_size=sum(size(i) for i in inside['items'])
+                share=sum(i['contribution_share'] or 0 for i in hits)
+                population=(sum(size(i) for i in hits)/total_size) if total_size else None
+                excess=share-population if population is not None else None
+                specificity={'dimension':dim,'values':values,'within':selected,
+                             'event_scope_share_of_slice_change':share,
+                             'event_scope_population_share':population,'excess':excess,
+                             'meaning':'share of the selected slice change taken by the event population minus its size'}
+                if excess is None or excess<=SPECIFICITY_MARGIN:
+                    status='not_disproportionate'
+        validation={'status':status,'relocalize':relocalize,'specificity':specificity,
+            'metric':self.task.metric,'filters':scope,'comparison':measured,'onset':onset,'timing':timing,
+            'direction_matches_driver':same_direction,'daily_trend':points,'query_ids':ids,
+            'interpretation':'Observed population/time consistency only; not proof of event causality.'}
+        event['scope_validation']=validation
+        return validation
+
 
     def rule_out(self, step, item, event):
         """Record code-decided exclusions. A later event is excluded only as the initial cause."""
@@ -394,6 +554,19 @@ class Investigation:
             "slice": item["name"], "filters": step.get("filters", {}), "ruled_out_as": excluded_as,
             "reason": reason, "still_possible_as": still_possible, "decided_by": "code"})
 
+    @staticmethod
+    def _search_preview(record):
+        """Event search as the model sees it: validation details without raw daily series."""
+        events = []
+        for event in record["events"]:
+            event = dict(event)
+            validation = event.get("scope_validation")
+            if isinstance(validation, dict):
+                event["scope_validation"] = {k: v for k, v in validation.items()
+                                             if k not in ("daily_trend", "query_ids")}
+            events.append(event)
+        return {**record, "events": events}
+
     def snapshot(self):
         steps = []
         for step in self.result.path:
@@ -402,10 +575,35 @@ class Investigation:
                           "other_contribution": sum(i["contribution"] for i in items[5:])})
         return {"task": self.task.model_dump(mode="json"), "anomaly": self.result.anomaly,
                 "definitions": self.definitions, "path": steps,
-                "event_searches": self.result.event_searches, "limitations": self.result.limitations}
+                "event_searches": [self._search_preview(r) for r in self.result.event_searches],
+                "verified_events": [{"step_id": sid, "event_id": eid,
+                                     **{k: e["scope_validation"].get(k) for k in ("status", "relocalize")}}
+                                    for (sid, eid), e in self.event_records.items() if e.get("scope_validation")],
+                "limitations": self.result.limitations,
+                "dimension_screen": {m: [{k: (round(v, 4) if isinstance(v, float) else v)
+                                          for k, v in r.items() if k != "_items"} for r in rows[:6]]
+                                     for m, rows in self.screens.items()},
+                "valid_cross_parents": [
+                    {"step_id":s["step_id"],"metric":s["metric"],"dimension":s["dimension"],
+                     "values":[i["name"] for i in s["items"][:5]],
+                     "next_dimensions":[d["name"] for d in self.definitions.get(s["metric"],{}).get("dimensions",[]) if d["name"]!=s["dimension"]]}
+                    for s in self.result.path if s["kind"]=="drilldown" and s.get("depth",1)==1]}
 
     def finish(self, selections):
         causes = []
+        if not selections:
+            # Preserve measured evidence even when the model abandons event attribution.
+            from .models import CauseSelection
+            # Prefer a site-wide (depth-1) slice of the target metric: a cross-drilldown only
+            # explains its parent slice and would understate or misplace the main driver.
+            drills=[s for s in self.result.path if s['kind']=='drilldown']
+            step=(next((s for s in drills if s.get('depth',1)==1 and s['metric']==self.task.metric),None)
+                  or next((s for s in reversed(drills) if s.get('depth',1)==1),None)
+                  or (drills[-1] if drills else None))
+            if step:
+                selections=[CauseSelection(step_id=step['step_id'],item_name=i['name'],
+                    reason='Computed numerical driver only; an external business cause is not confirmed.')
+                    for i in step['items'][:3] if abs(i['contribution'])>1e-12]
         for selected in selections:
             step = next((s for s in self.result.path if s["step_id"] == selected.step_id), None)
             if not step or step["kind"] != "drilldown":
@@ -415,18 +613,35 @@ class Investigation:
                 raise ValueError("A cause must cite an existing nonzero slice contribution.")
             evidence = next((e for e in self.result.event_searches if e["step_id"] == step["step_id"]
                              and e["value"] == item["name"]), None)
-            if evidence is None:
-                raise ValueError("Check public events for each selected slice before finishing (no match is valid).")
+            checked=evidence is not None
+            if not checked:
+                evidence={'query_ids':[],'onset':None}
+                note='Some numerical drivers have not had their public events checked; no business cause is confirmed for them.'
+                if note not in self.result.limitations:self.result.limitations.append(note)
             events = []
             for eid in dict.fromkeys(selected.event_ids):
                 event = self.event_records.get((step["step_id"], eid))
                 if not event or event["scope_match"] == "conflicting_slice":
+                    other = next((sid for (sid, e) in self.event_records if e == eid), None)
+                    if not event and other:
+                        raise ValueError(f"Event {eid} was retrieved for {other}, not {step['step_id']}. Run "
+                                         f"events(metric={step['metric']}, dimension={step['dimension']}, "
+                                         f"value={selected.item_name}, step_id={step['step_id']}) first, "
+                                         "or cite the slice of the step where it was retrieved.")
                     raise ValueError("Selected event is missing or has a conflicting scope.")
+                if (event.get('scope_validation') or {}).get('status')=='not_disproportionate':
+                    raise ValueError(f"Event {eid} is not specific to the change of {selected.item_name}: its "
+                                     "population changed no more than the rest of the slice. Remove it.")
                 events.append(event)
+            unverified_scope=[e for e in events if e.get('scope_match')=='other_dimension_unverified'
+                              and e.get('scope_validation',{}).get('status')!='supported']
+            ambiguous=any(e.get('indistinguishable_event_ids') for e in events)
             by_role = {r: [e["event_id"] for e in events if e["role"] == r] for r in (INITIAL, LATER, UNVERIFIED)}
             confidence = ("candidate" if by_role[INITIAL] else
                           "candidate_timing_unverified" if by_role[UNVERIFIED] else
                           "later_influence_only" if by_role[LATER] else "numerical_driver_only")
+            if unverified_scope:confidence='candidate_scope_unverified'
+            if ambiguous:confidence='candidate_ambiguous_identity'
             conversion = self.target_conversion(step["metric"])
             causes.append({"metric": step["metric"], "dimension": step["dimension"],
                            **item,
@@ -442,8 +657,17 @@ class Investigation:
                            "filters": step.get("filters", {}), "depth": step.get("depth", 1),
                            "contribution_scope": step["contribution_scope"],
                            "confidence": confidence,
+                           "event_check_status":'checked' if checked else 'not_checked',
+                           "business_cause_confirmed":False,
+                           "event_scope_status":'unverified' if unverified_scope else 'matched' if events else 'no_association',
+                           "ambiguous_event_groups":[e['indistinguishable_event_ids'] for e in events if e.get('indistinguishable_event_ids')],
                            "query_ids": list(dict.fromkeys(step["query_ids"] + evidence["query_ids"]))})
         self.result.root_causes = causes
+        self.result.numerical_drivers = causes
+        self.result.business_evidence_status=('ambiguous' if any(c['ambiguous_event_groups'] for c in causes) else
+            'unverified_scope' if any(c['event_scope_status']=='unverified' for c in causes) else
+            'candidate_associations' if any(c['related_events'] for c in causes) else
+            'not_checked' if any(c['event_check_status']=='not_checked' for c in causes) else 'not_identified')
         self.result.status = "ok" if causes else "inconclusive"
         self.result.query_ids = list(dict.fromkeys(self.result.query_ids))
         return self.result

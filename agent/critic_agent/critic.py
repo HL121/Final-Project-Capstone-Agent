@@ -20,6 +20,9 @@ import os
 import re
 from pathlib import Path
 from typing import Any, Literal
+from types import SimpleNamespace
+from agent.report_agent.number_semantics import number_catalog, number_issues
+from agent.report_agent.view import report_view
 
 from agents import Agent, Runner
 from agents.extensions.models.litellm_model import LitellmModel
@@ -53,7 +56,7 @@ REPORT_FLAG = ("Some summary statements in this report could not be fully confir
 class CriticIssue(BaseModel):
     where: str = Field(description="id of the statement; 'report' only for something the report leaves out")
     type: Literal["wrong_direction", "wrong_comparison", "overclaim", "wrong_scope",
-                  "status_mismatch", "unsupported", "missing", "other"]
+                  "status_mismatch", "wrong_unit", "unsupported", "missing", "other"]
     severity: Literal["blocker", "minor"]
     explanation: str = Field(description="What is wrong, in one or two sentences")
     evidence: str = Field(description="Path in the evidence that shows it, e.g. results[0].root_causes[0].confidence")
@@ -83,6 +86,15 @@ Code has already checked that every number exists in the evidence. You check whe
 statement uses the evidence correctly.
 
 ## What to check
+- Units: pct is a rate level, relative change or share; pp is an absolute rate change
+  or contribution in percentage points. Decompose-step factor contributions have scope
+  "factor": they are stated as the factor's contribution to the metric change, not as a
+  local or global slice contribution. Confusing these is a BLOCKER, even if the
+  raw numeric value exists. Wrong local/global/target scope or missing estimated
+  qualification is also a BLOCKER. Do not pass these as minor wording issues.
+- Unverified event scope or ambiguous public identity cannot be a headline business
+  cause. A numerical driver is valid without an external event, and not_checked
+  must not be described as no public events exist.
 - Direction: rose / fell, increase / decrease, positive / negative must match the sign of
   the values they describe (change_pct, absolute_change, contribution).
 - Comparisons: "largest", "main", "leading", "more than", "most" must hold among the items
@@ -141,7 +153,7 @@ def report_statements(report: dict) -> list[dict[str, Any]]:
         for name in ("findings", "ruled_out", "caveats"):
             items += [{"id": f"{prefix} {name}[{i}]", **s} for i, s in enumerate(section[name])]
         items += [{"id": f"{prefix} kpis[{i}]", "rendered": f"{k['label']}: {k['display']}",
-                   "numbers": [{"value": k["value"], "display": k["display"], "query_id": k["query_id"]}]}
+                   "numbers": [{"value": k["value"], "display": k["display"], "query_id": k["query_id"], **{field:k.get(field) for field in ("unit","source_path","scope","estimated")}}]}
                   for i, k in enumerate(section["kpis"])]
         items += [{"id": f"{prefix} charts[{i}]", "rendered": f"{c['title']}. {c['caption']}", "numbers": []}
                   for i, c in enumerate(section["charts"])]
@@ -156,7 +168,7 @@ def review_view(report: dict) -> list[dict[str, Any]]:
     for item in report_statements(report):
         text = item["rendered"] if "action" not in item else f"{item['action']} Rationale: {item['rendered']}"
         view.append({"id": item["id"], "text": text,
-                     "numbers": [{"value": n["value"], "display": n["display"], "query_id": n["query_id"]}
+                     "numbers": [{"value": n["value"], "display": n["display"], "query_id": n["query_id"], **{field:n.get(field) for field in ("unit","source_path","scope","estimated")}}
                                  for n in item["numbers"]]})
     return view
 
@@ -233,8 +245,17 @@ def audit_numbers(report: dict, inp: dict) -> tuple[dict[str, Any], list[dict[st
 async def critique(inp: dict, report: dict, model_name: str = CRITIC_MODEL) -> tuple[dict, dict]:
     """Check one report. Returns ({verdict, issues, number_audit}, usage)."""
     audit, issues = audit_numbers(report, inp)
+    catalog=number_catalog(inp)
+    for statement in report_statements(report):
+        for number in statement['numbers']:
+            if number.get('unit') is None:continue
+            for problem in number_issues(SimpleNamespace(**number),catalog):
+                issues.append({'where':statement['id'],'type':'wrong_unit' if 'unit' in problem else 'wrong_scope',
+                    'severity':'blocker','explanation':problem,'evidence':number.get('source_path') or number['query_id'],
+                    'fix':'Use the typed number catalog and qualify contribution population and estimates.',
+                    'source':'number_semantics'})
 
-    message = json.dumps({"evidence": inp, "report": review_view(report)}, ensure_ascii=False, default=str)
+    message = json.dumps({"evidence": report_view(inp), "report": review_view(report)}, ensure_ascii=False, default=str)
     result = await Runner.run(build_critic_agent(model_name), message)
     usage = UsageTotals(model_name)
     usage.add(result.context_wrapper.usage)
@@ -242,6 +263,8 @@ async def critique(inp: dict, report: dict, model_name: str = CRITIC_MODEL) -> t
     ids = {item["id"] for item in report_statements(report)} | {"report"}
     for issue in result.final_output.issues:
         entry = {**issue.model_dump(), "source": "claim_review"}
+        if entry['type'] in ('wrong_unit','wrong_scope','overclaim','status_mismatch'):
+            entry['severity']='blocker'
         if entry["where"] not in ids:  # keep it, but attach it to the whole report
             entry["where"] = "report"
         issues.append(entry)

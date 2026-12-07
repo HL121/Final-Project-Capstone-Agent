@@ -12,6 +12,7 @@ import math
 import re
 from dataclasses import dataclass
 from typing import Any
+from .number_semantics import attach_number, number_catalog, number_issues, metric_unit
 
 PLACEHOLDER = re.compile(r"\{([A-Za-z0-9_]+)\}")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}(T[\d:]+Z?)?")
@@ -232,6 +233,9 @@ class Context:
     allowed: list[str]              # input strings that may contain digits / underscores
     input_text: str                 # whole input, lower-cased, for the speculation check
     input_values: list[str]         # every input string, longest first
+    typed_numbers: list = None
+    inp: dict = None
+    catalog_index: dict = None
 
 
 def cite_source(number, index: dict[str, list[float]]) -> bool:
@@ -262,6 +266,26 @@ def check_statement(where: str, statement, ctx: Context, errors: list[str]) -> N
     for key in set(keys) - set(used):
         errors.append(f"{where}: number '{key}' is not used in the text.")
     for number in statement.numbers:
+        problem = attach_number(number, ctx.inp or {}, ctx.catalog_index or {})
+        if problem:
+            errors.append(f"{where}: number '{number.key}': {problem}.")
+            continue
+        # The formatter already appends the unit ("5.00 percentage points", "24.23%").
+        suffix = {"pp": r"\s*(percentage|points?\b|pp\b|%)", "pct": r"\s*(%|percent)"}.get(number.unit)
+        if suffix and re.search(r"\{" + re.escape(number.key) + r"\}" + suffix, statement.text, re.IGNORECASE):
+            errors.append(f"{where}: number '{number.key}' repeats its unit after the placeholder; "
+                          "the placeholder already renders the unit.")
+        for issue in number_issues(number,ctx.typed_numbers or []):
+            errors.append(f"{where}: number '{number.key}': {issue}.")
+        if getattr(number,'estimated',False) and not re.search(r'\bestimat',statement.text,re.IGNORECASE):
+            errors.append(f"{where}: estimated contribution must be described as an estimate.")
+        if getattr(number, "scope", None) == "factor" and re.search(
+                r"\b(global|local)\s+contribution", statement.text, re.IGNORECASE):
+            errors.append(f"{where}: number '{number.key}' is a decomposition factor contribution; describe it "
+                          "as the factor's contribution to the metric change, not as a global or local contribution.")
+        if direction_problem(number, statement.text):
+            errors.append(f"{where}: number '{number.key}' is negative and shown without its sign, but the "
+                          "sentence has no word saying it fell or was negative; state the direction.")
         if not cite_source(number, index):
             errors.append(
                 f"{where}: number '{number.key}'={number.value} does not appear in the input. "
@@ -270,6 +294,17 @@ def check_statement(where: str, statement, ctx: Context, errors: list[str]) -> N
         errors.append(f"{where}: number '{token}' is written directly; use a {{key}} placeholder.")
     for code in code_names(statement.text, allowed):
         errors.append(f"{where}: '{code}' is a field name; use its business name from the glossary.")
+
+
+_NEGATIVE_WORDS = re.compile(
+    r"\b(fell|fall|falls|falling|declin\w*|drop\w*|decreas\w*|lower\w*|down|reduc\w*|negative\w*|"
+    r"loss\w*|lost|shrank|shrink\w*|offset\w*|contract\w*|weaken\w*|subtract\w*|less|fewer)\b", re.IGNORECASE)
+
+
+def direction_problem(number, text: str) -> bool:
+    """A negative value shown as its absolute value needs a word that carries the sign."""
+    return bool(getattr(number, "display_abs", False) and number.value is not None
+                and number.value < 0 and not _NEGATIVE_WORDS.search(text))
 
 
 def check_wording(where: str, text: str, ctx: Context, errors: list[str]) -> None:
@@ -294,9 +329,11 @@ def check_label(where: str, text: str, ctx: Context, errors: list[str]) -> None:
 def validate_draft(draft, inp: dict) -> list[str]:
     """Return every problem found in the draft (empty list = passed)."""
     errors: list[str] = []
+    catalog = number_catalog(inp)
     ctx = Context(index=value_index(inp), allowed=allowed_strings(inp),
                   input_text=json.dumps(inp, ensure_ascii=False).casefold(),
-                  input_values=input_strings(inp))
+                  input_values=input_strings(inp), typed_numbers=catalog, inp=inp,
+                  catalog_index={c['source_path']: c for c in catalog})
     index = ctx.index
     blocks = data_blocks(inp)
     sources = {r["result_id"]: r["source"] for r in inp["results"]}
@@ -319,6 +356,12 @@ def validate_draft(draft, inp: dict) -> list[str]:
         check_statement(f"{where} headline", section.headline, ctx, errors)
         for i, kpi in enumerate(section.kpis):
             check_label(f"{where} kpis[{i}] label", kpi.label, ctx, errors)
+            problem = attach_number(kpi.number, inp, ctx.catalog_index)
+            if problem:
+                errors.append(f"{where} kpis[{i}]: {problem}.")
+                continue
+            for issue in number_issues(kpi.number,ctx.typed_numbers):
+                errors.append(f"{where} kpis[{i}]: {issue}.")
             if not cite_source(kpi.number, index):
                 errors.append(f"{where} kpis[{i}]: value {kpi.number.value} does not appear in the input.")
         for name in ("findings", "ruled_out", "caveats"):
@@ -357,6 +400,10 @@ def check_chart(where: str, chart, section_result_id: str, blocks) -> list[str]:
             errors.append(f"{where}: {role} field '{name}' is not in the block (fields: {sorted(fields)}).")
     if chart.y in fields and chart.chart_type != "table" and not any(is_number(r.get(chart.y)) for r in records):
         errors.append(f"{where}: y field '{chart.y}' has no numeric values.")
+    if data.block=='step' and chart.y in ('contribution','local_contribution','global_contribution','rate_effect','mix_effect','absolute_change'):
+        expected=metric_unit(blocks[key]['step']['metric'])
+        if expected=='pct':expected='pp'
+        if chart.unit!=expected:errors.append(f'{where}: contribution chart must use {expected}.')
     if chart.chart_type == "waterfall" and (data.block != "step" or chart.y != "contribution"):
         errors.append(f"{where}: waterfall needs a step block with y='contribution'.")
     if chart.chart_type in ("grouped_bar", "stacked_bar") and not chart.series:
