@@ -270,7 +270,7 @@ def check_statement(where: str, statement, ctx: Context, errors: list[str]) -> N
         if problem:
             errors.append(f"{where}: number '{number.key}': {problem}.")
             continue
-        # The formatter already appends the unit ("5.00 percentage points", "24.23%").
+        # The formatter already appends the unit ("5.36 pp", "24.23%").
         suffix = {"pp": r"\s*(percentage|points?\b|pp\b|%)", "pct": r"\s*(%|percent)"}.get(number.unit)
         if suffix and re.search(r"\{" + re.escape(number.key) + r"\}" + suffix, statement.text, re.IGNORECASE):
             errors.append(f"{where}: number '{number.key}' repeats its unit after the placeholder; "

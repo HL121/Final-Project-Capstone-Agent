@@ -21,7 +21,9 @@ from typing import Any
 
 def format_number(value: float, unit: str) -> str:
     if unit == "pp":
-        return f"{value * 100:.2f} percentage points"
+        # A difference between two rates, stored as a fraction: 0.0536 -> "5.36 pp".
+        points = value * 100
+        return f"{points:.2f} pp" if abs(points) < 10 else f"{points:.1f} pp"
     if unit == "pct":
         # Always two decimals so levels, relative changes and shares read precisely (24.23%).
         return f"{value * 100:.2f}%"
@@ -32,6 +34,15 @@ def format_number(value: float, unit: str) -> str:
     if unit == "count":
         return f"{round(value):,}"
     return f"{value:,.0f}" if abs(value) >= 1000 else f"{value:,.2f}"
+
+
+def axis(unit: str, values: list[float]) -> dict[str, Any]:
+    """Vega-Lite axis for a measure; percentage points get a label expression (d3 has no pp)."""
+    if unit == "pp":
+        largest = max((abs(v) for v in values if v is not None), default=0)
+        digits = ".2~f" if largest < 0.01 else ".1~f"
+        return {"labelExpr": f"format(datum.value * 100, '{digits}') + ' pp'", "tickCount": 5}
+    return {"format": axis_format(unit, values), "tickCount": 5}
 
 
 def axis_format(unit: str, values: list[float]) -> str:
@@ -166,16 +177,6 @@ def resolve_chart(chart, block: dict[str, Any], chart_id: str) -> dict[str, Any]
         entry["vega_lite"] = multi_bar_spec(chart, [r for r in records if r.get(chart.y) is not None])
     else:
         entry["vega_lite"] = bar_spec(chart, [r for r in records if r.get(chart.y) is not None])
-    if chart.unit=='pp' and entry['vega_lite']:
-        def patch_axes(node):
-            if isinstance(node,dict):
-                if node.get('type')=='quantitative' and isinstance(node.get('axis'),dict):
-                    node['axis'].pop('format',None)
-                    node['axis']['labelExpr']="format(datum.value * 100, '.2~f') + ' pp'"
-                for value in node.values():patch_axes(value)
-            elif isinstance(node,list):
-                for value in node:patch_axes(value)
-        patch_axes(entry['vega_lite'])
     return entry
 
 
@@ -227,7 +228,7 @@ def bar_spec(chart, records: list[dict]) -> dict[str, Any]:
         r.update(_order=rank[i], _neg=v < 0, _label=format_number(v, chart.unit),
                  _color=(RED if v < 0 else BLUE) if emphasised else (RED_LIGHT if v < 0 else BLUE_LIGHT))
 
-    fmt = axis_format(chart.unit, values)
+    fmt_values = values
     sort = {"field": "_order", "op": "min", "order": "ascending"}
     category = {"field": chart.x, "type": "nominal", "sort": sort, "title": None,
                 "axis": {"labelLimit": 180, "labelColor": TEXT}}
@@ -237,7 +238,7 @@ def bar_spec(chart, records: list[dict]) -> dict[str, Any]:
     if horizontal:
         measure = {"field": chart.y, "type": "quantitative", "title": chart.axis_title,
                    "scale": {"domain": _padded_domain(values, values), "nice": False},
-                   "axis": {"format": fmt, "tickCount": 5}}
+                   "axis": axis(chart.unit, fmt_values)}
         spec = _base(max(120, 36 * len(records) + 30))
         spec["data"] = {"values": records}
         spec["layer"] = [
@@ -254,7 +255,7 @@ def bar_spec(chart, records: list[dict]) -> dict[str, Any]:
 
     measure = {"field": chart.y, "type": "quantitative", "title": None,
                "scale": {"domain": _padded_domain(values, values, room=0.15), "nice": False},
-               "axis": {"format": fmt, "tickCount": 5}}
+               "axis": axis(chart.unit, fmt_values)}
     spec = _base(280)
     spec["data"] = {"values": records}
     category["axis"] = {"labelAngle": 0, "labelLimit": 120, "labelColor": TEXT}
@@ -284,7 +285,7 @@ def multi_bar_spec(chart, records: list[dict]) -> dict[str, Any]:
     encoding = {
         "x": category,
         "y": {"field": chart.y, "type": "quantitative", "title": None,
-              "axis": {"format": axis_format(chart.unit, values), "tickCount": 5}},
+              "axis": axis(chart.unit, values)},
         "color": {"field": chart.series, "type": "nominal"},
         "tooltip": [{"field": chart.x}, {"field": chart.series}, {"field": "_label", "title": chart.axis_title}],
     }
@@ -310,7 +311,7 @@ def line_spec(chart, block: dict[str, Any], records: list[dict], text: dict) -> 
     scale_values = values + ([reference] if reference is not None else [])
     y = {"field": chart.y, "type": "quantitative", "title": None,
          "scale": {"zero": False, "nice": True},
-         "axis": {"format": axis_format(chart.unit, scale_values), "tickCount": 5}}
+         "axis": axis(chart.unit, scale_values)}
     tooltip = [{"field": chart.x, "title": chart.x}, {"field": "_label", "title": chart.axis_title}]
     color = {"field": chart.series, "type": "nominal"} if chart.series else {"value": BLUE}
 
@@ -381,7 +382,7 @@ def waterfall_spec(chart, block: dict[str, Any], text: dict) -> dict[str, Any]:
                  _kind=text[r["kind"]])
     lows, highs = [r["_lo"] for r in rows], [r["_hi"] for r in rows]
     kinds = [k for k in ("increase", "decrease", "total") if any(r["kind"] == k for r in rows)]
-    fmt = axis_format(chart.unit, lows + highs)
+    fmt_values = lows + highs
     sort = {"field": "_order", "op": "min", "order": "ascending"}
     y = {"field": "label", "type": "nominal", "sort": sort, "title": None,
          "axis": {"labelLimit": 180, "labelColor": TEXT}}
@@ -401,7 +402,7 @@ def waterfall_spec(chart, block: dict[str, Any], text: dict) -> dict[str, Any]:
              "y": y,
              "x": {"field": "start", "type": "quantitative", "title": chart.axis_title,
                    "scale": {"domain": _padded_domain(lows, highs), "nice": False},
-                   "axis": {"format": fmt, "tickCount": 5}},
+                   "axis": axis(chart.unit, fmt_values)},
              "x2": {"field": "end"},
              "color": {"field": "_kind", "type": "nominal",
                        "scale": {"domain": [text[k] for k in kinds], "range": [KIND_COLORS[k] for k in kinds]}},
@@ -432,7 +433,7 @@ LABELS = {
         "type": "Type", "dimension": "Dimension", "selected": "Selected", "reason": "Reason",
         "logged": "Retrieved from the metrics service; traceable by its query ID.", "related": "Based on",
         "checks_failed": "Some automatic checks failed. The numbers below may not be traceable:",
-        "footer": "ChatBI Intelligent Analysis · Every figure in this report links to its data source.",
+        "footer": "DeltaLens Analysis · Every figure in this report links to its data source.",
         "usage": "{model} · {calls} call(s) · {tin:,} input / {tout:,} output tokens · cost {cost}",
         "sql": "SQL", "no_sql": "-", "kinds": {"decompose": "Metric breakdown", "drilldown": "Segment drilldown"},
 }

@@ -68,7 +68,7 @@ class CriticReview(BaseModel):
 
 
 CRITIC_PROMPT = """\
-You are the Critic of ChatBI, an analytics assistant for an e-commerce business. A Report
+You are the Critic of DeltaLens, an analytics assistant for an e-commerce business. A Report
 Agent wrote a business report from analysis results. Before the report is delivered, you
 check every statement against the evidence and list the problems. You do not rewrite the
 report.
