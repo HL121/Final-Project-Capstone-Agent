@@ -1,6 +1,6 @@
 """Route user questions through the ChatBI agents.
 
-With a chat_id, the Planner also keeps conversation memory (see agent/memory_agent): follow-ups and
+With a chat_id, the Planner also keeps conversation memory (see agent/memory_feature): follow-ups and
 references to earlier analyses are rewritten into standalone questions before routing, and every
 finished request is saved as a short summary.
 """
@@ -19,8 +19,8 @@ from pydantic import BaseModel, Field, JsonValue, TypeAdapter
 
 from ..attribution_agent import AttributionResult, AttributionTask, Period, run_attribution
 from ..attribution_agent.baseline import select_baselines
-from ..memory_agent.memory import contextualize
-from ..memory_agent.memory_store import MemoryStore, Turn, default_store
+from ..memory_feature.memory import contextualize
+from ..memory_feature.memory_store import MemoryStore, Turn, default_store
 from .planner_routing import (
     RouteDecision, SplitDecision, _metric_names, report_preference, route_question, split_question,
 )
