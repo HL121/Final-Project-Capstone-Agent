@@ -39,17 +39,17 @@ Open the deployed agent and click **New analysis** before each task.
 
 This task takes a few minutes.
 
-1. Enter: `Why did the conversion rate drop from 2026-08-03 to 2026-08-09? Please write a report.`
+1. Enter: `Why did sessions drop from 2025-04-21 to 2025-04-27? Please write a report.`
 2. Watch the progress steps (routing, attribution, report, Critic), then read the report.
 
 **Expected:**
 - The report header carries a **Verified by Critic** badge.
 - The change is flagged as outside the usual range.
-- The breakdown shows that the drop comes from fewer purchasing sessions, not from less traffic.
-- The browser drilldown names **Firefox** as the main driver.
-- *Related business events* shows **"Release an updated checkout form"** scoped to Firefox,
-  starting the day the drop began.
-- *Factors ruled out* excludes the same release for Chrome because its scope does not match.
+- The drilldown by visit channel names **Email** as the main driver of the drop.
+- *Related business events* shows **"Pause the Email campaign"**, scoped to the Email channel
+  and starting the day the drop began.
+- *Factors ruled out* excludes events that started only after the drop began, such as a Safari
+  compatibility review and a cart interaction release.
 - Clicking any underlined number opens the query it came from.
 
 ### Task 3: Follow-up questions in one conversation
