@@ -1,8 +1,11 @@
 """Recognize business requests and resolve attribution and comparison windows."""
 
+import asyncio
 import json
+import random
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Literal
 
 from agents import Agent, RunConfig, Runner
@@ -360,6 +363,54 @@ def _requests_standard_weekly_baseline(question: str, start: date | None, end: d
     return bool(start and end and (end - start).days == 7 and _STANDARD_BASELINE.search(question))
 
 
+_ROUTER_REQUEST_TIMEOUT = 45
+_ROUTER_TIME_BUDGET = 100
+_ROUTER_BACKOFF_SECONDS = (2, 4)
+_ROUTER_RETRYABLE_STATUS = {408, 429, 503, 504}
+
+
+def _retry_after_seconds(error: Exception) -> float:
+    response = getattr(error, "response", None)
+    headers = getattr(response, "headers", {})
+    value = headers.get("Retry-After")
+    if not value:
+        return 0
+    try:
+        return float(value)
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(value)
+        except (TypeError, ValueError, OverflowError):
+            return 0
+        return (retry_at.replace(tzinfo=timezone.utc) - datetime.now(timezone.utc)).total_seconds()
+
+
+async def _run_router_with_retry(router: Agent, router_input: str):
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + _ROUTER_TIME_BUDGET
+    for attempt in range(len(_ROUTER_BACKOFF_SECONDS) + 1):
+        remaining = deadline - loop.time()
+        timeout = min(_ROUTER_REQUEST_TIMEOUT, remaining)
+        # Let the provider surface its own timeout when there is room in the budget.
+        settings = vertex_model_settings(timeout=_ROUTER_REQUEST_TIMEOUT)
+        router.model_settings = settings
+        settings.extra_args.update(num_retries=0, max_retries=0)
+        try:
+            return await asyncio.wait_for(
+                Runner.run(router, router_input, max_turns=1, run_config=RunConfig(tracing_disabled=True)),
+                timeout=min(timeout + 1, remaining),
+            )
+        except Exception as error:
+            if (attempt == len(_ROUTER_BACKOFF_SECONDS)
+                    or not (isinstance(error, asyncio.TimeoutError)
+                            or getattr(error, "status_code", None) in _ROUTER_RETRYABLE_STATUS)):
+                raise
+            delay = max(_ROUTER_BACKOFF_SECONDS[attempt] + random.uniform(0, 1), _retry_after_seconds(error))
+            if delay >= deadline - loop.time():
+                raise
+            await asyncio.sleep(delay)
+
+
 async def _route_with_vertex(question: str, analysis_end: date, metrics: dict[str, str],
                              periods: dict[str, list[str]]) -> RouteDecision:
     router = Agent(
@@ -398,10 +449,9 @@ comparison. Leave all metric and date fields empty when intent is not attributio
 Write clarification and unsupported messages in English.
 """,
         model=vertex_model(),
-        model_settings=vertex_model_settings(),
         output_type=_ModelDecision,
     )
-    result = await Runner.run(
+    result = await _run_router_with_retry(
         router,
         json.dumps(
             {
@@ -412,8 +462,6 @@ Write clarification and unsupported messages in English.
             },
             ensure_ascii=False,
         ),
-        max_turns=1,
-        run_config=RunConfig(tracing_disabled=True),
     )
     decision = result.final_output_as(_ModelDecision, raise_if_incorrect_type=True)
     totals = UsageTotals(VERTEX_MODEL)
