@@ -1,5 +1,5 @@
 # User story
-As a business or data analyst, I would be interested in figuring out why a metric changed and getting a clear report without writing SQL/Python code or performing complex data analysis manually.
+As a business or data analyst, I'm looking for the reason a metric changed to aid in my business decisions. I need a clear report explaining this, and I don't want to write any SQL or Python code.
 
 Our BI agent, DeltaLens, is designed for this need. It lets users look up metrics, investigate anomalous fluctuations, identify potential root cause, and ask follow-up questions. A structured analytical report with quantitative evidence and qualitative interpretations is its final deliverable. Meanwhile, to improve the reliabiltiy of its findings, our agent can verify the analytical procedures and quantitative results, as well as communicate uncertainties when there is insufficient evidence.
 
@@ -20,71 +20,54 @@ flowchart TD
 
     Eval["Evaluation Harness"] -.-> Planner
 ```
+
+## MCP tools and memory
+
+Metrics MCP provides read-only access to theLook data. The agents can use `get_metric` to look up a metric definition and `query_metric` to fetch values by date, with optional grouping and filters. The Query Agent can also use `run_sql` to run a read-only query against allowed tables. 
+
+Events MCP uses `search_events` to find business events by date and, when needed, by group, such as sales channel.
+
+When conversation memory is on, the app stores short summaries so it can understand follow-up questions. The hosted app stores these summaries in Firestore, and the query log keeps the evidence that users can open from report links.
+
 ## Agents
 
 ### Planner Agent
 
-The Planner is an orchestrator. It splits user questions and routes each part to Query or Attribution, asking for clarification when needed.
-
-- **Input**: the user question, the metric registry, the dates covered by the data, and relevant chat context if memory is on
-- **Output**: a query question or an attribution task. The Planner returns the results and any report to the user
+The first, and 'front door' agent is the Planner agent. This agent parses the user’s metric of interest and dates. If user memory is enabled, it searches previous chat logs. It then delegates the question to either the Query Agent or the Attribution Agent. If more clarity is needed, the Planner Agent will ask the user for additional details.
 
 ### Query Agent
 
-The Query writes and runs read-only SQL through Metrics MCP.
-
-- **Input**: a data question, metric definition, and the data schema
-- **Output**: the SQL, a query ID, and the result dataframe. If the agent cannot answer, it returns a status and message
+The input of the Query agent is a re-write data question as produced by the Planner. The Query agent then uses the metric definitions and data schema to generate the SQL. It runs the query via Metrics MCP, returns the results and the SQL. If it cannot answer, then it returns a status and a message.
 
 ### Attribution Agent
 
-The Attribution agent reads metrics directly from Metrics MCP and compares them with a baseline. By default, it uses four earlier periods aligned to the same weekdays. It measures which factors and groups cause the change, then uses Events MCP to find candidate events that match the group and timing.
-
-- **Input**: the user question, metric, date range, and optional baseline
-- **Output**: current and baseline values, the change and anomaly result, driver slice, candidate events, and query IDs. The agent will mark the result inconclusive if the evidence is weak
+The Attribution agent investigates the cause of a change in metric value. It retrieves data from Metrics MCP and aligns the metric's current value with a baseline. By default, the baseline is the average of four prior equivalent weekday periods. It then evaluates the contribution of different factors and groups to the change, and checks matching business events through Events MCP. Finally, it returns results, including the current and baseline values, abnormal groups, and candidate events. If the evidence is too weak to explain the change, the result is flagged as inconclusive.
 
 ### Report Agent
 
-The Report agent gathers all precceding results w/ evidence and writes a report by default unless the user declines it. 
-
-- **Input**: the user question, results, and their evidence. Revisions also use the previous draft and the Critic's notes
-- **Output**: key insights, optional charts, caveats, and links to the source queries
+The Report agent builds on reports provided by other agents. It gathers the user question, all prior results, and supporting evidence to write a report with key findings. Visualization elements like charts will be included if it thinks appropriate. If the Critic asks for changes, then this agent revises the report in accordance with that feedback.
 
 ### Critic Agent
 
-The Critic agent checks the report's numbers, units, scope, and claims against the evidence.
-
-- **Input**: the draft report and its supporting evidence
-- **Output**: a `pass` or `revise_report` decision, number checks, and suggested fixes. The Report Agent would use the notes to revise
-
-## MCP tools and memory
-
-- Metrics MCP provides read-only access to theLook data. `get_metric` returns a metric definition, `query_metric` returns values by date and optional group or filter, and `run_sql` runs one read-only query against allowed tables.
-
-- Events MCP uses `search_events` to find business events by date and optional group, such as sales channel.
-
-- Conversation memory stores short per-user summaries for follow-up questions when enabled. The hosted app uses Firestore. The **query log** stores evidence linked from reports.
+The Critic agent reviews draft reports for accuracy in numbers and units, and if the statements in the report are supported by evidence. It gives a pass/revise decision with suggestions. Based on these suggestions, the Report Agent can update its draft.
 
 # Evaluation
 
 ## Evaluation dataset construction
 
-We used the theLook e-commerce dataset and simulated real-world business events with effects on data. The evaluation dataset we designed coveres 33 cases across 25 scenarios, including single and multiple events, small metric changes, tracking failures, and cases with no injected event or weak evidence to identify a cause.
+We are interested in exploring DeltaLens' potential to answer user story questions. We used the theLook e-commerce dataset and created fake business events to simulate metric fluctuations. We developed 33 test cases for 25 different scenarios, some containing multiple events, some containing bugs and minor issues.
 
-For each eval case, we specified a metric and date range. To test whether the agent can recognize the same intent across different phrasings, we wrote three versions of each question. A separate answer key records the expected task, metric values, and event labels.
+For each eval case, we specified a metric and date range. We provided the question in 3 different ways to evaluate the agent's flexibility in handling different phrasing. We have also developed an answer key specifying what task should be run, with target numbers and event tags.
 
 ## Evaluation task & metrics
 
-The Evaluation Harness runs questions through the Planner, saves the answers and execution traces, and scores the results using the answer key. It can also rescore saved runs.
+Our eval harness sends the questions to the Planner Agent, traces the agent's execution and records the output to compare to the answer key. This means we can re-evaluate past runs without actually running the agents again.
 
-Here are several things we measured:
+We evaluate the system at two levels:
 
-- Execution and routing: Does the task complete, and does the Planner pick the right intent, metric, and dates
-- Numbers and contributions: Compare the current value, baseline, change, and breakdowns with the reference values
-- Event recall and precision: Recall is the percentage of expected events the agent found. Precision is the share of its proposed event links that were correct among those with known labels
-- Report evidence and workflow: Check whether the report's numbers match their sources and if the agent follows the required analysis steps
-- Performance: Track median and 95th percentile task time, timeouts, and average model/tool calls
-- End-to-end quality: Check the completeness of final answer and wheter it uses correct figures, supports its claims, and explains uncertainty.
+1. Individual steps. For each of Planner Agent’s tasks, we check accuracy of intent, metric and date range. FWe compare the current value, baseline, change, and available breakdowns with the reference values. For event attribution we look at recall (total correct predictions divided by total events) and precision (correct predictions of a specific class divided by total predicted events of that class).
+
+2. End-to-end results. We check whether the agent follows the required steps, completes the intended task, and produces a report whose numbers match the source data. We also review whether the explanation given in the final report addresses the question and stays within what the evidence supports. In the event a reason cannot be identified, the agent should inform the user. Additionally, we also track median and 95th percentile task time, total model calls, tool calls, and model timeouts.
 
 ## Evaluation result
 
