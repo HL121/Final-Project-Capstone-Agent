@@ -10,8 +10,8 @@ to invent a plausible cause with figures that do not match the data. In DeltaLen
 change into its drivers and drills into segments, so the model never computes a figure. The
 affected segment is then matched against a log of business events such as releases, campaigns
 and operational changes, and events whose timing or scope does not fit are ruled out. A Critic
-agent checks the report number by number before anyone sees it, every figure links to the query
-behind it, and follow-up questions keep the context of earlier turns and earlier analyses.
+agent checks the report number by number before anyone sees it, every query behind the report is
+listed under Data sources, and follow-up questions keep the context of earlier turns and earlier analyses.
 DeltaLens is not tied to one industry. It learns the business from a metric registry
 (`data/metric_registry.json`), which defines each metric's SQL, its dimensions and how it
 decomposes into drivers. To use DeltaLens for a different business, write a registry for that
@@ -50,7 +50,8 @@ This task takes a few minutes.
   and starting the day the drop began.
 - *Factors ruled out* excludes events that started only after the drop began, such as a Safari
   compatibility review and a cart interaction release.
-- Clicking any underlined number opens the query it came from.
+- *Data sources* in the appendix lists every query behind the report, grouped by analysis step;
+  clicking one shows the query and the rows it returned.
 
 ### Task 3: Follow-up questions in one conversation
 

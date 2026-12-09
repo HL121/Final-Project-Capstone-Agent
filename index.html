@@ -497,13 +497,10 @@
             .report > details.report-fold { margin: 14px 24px 0; padding-left: 14px; padding-right: 14px; }
             .report > details.report-fold:last-child { margin-bottom: 20px; }
 
-            /* numbers that link to their source */
-            .num-link {
-                display: inline; padding: 0; border: 0; background: none; color: inherit;
-                font-weight: 600; font-variant-numeric: tabular-nums;
-                text-decoration: underline dotted var(--text-3); text-underline-offset: 3px;
-            }
-            .num-link:hover { color: var(--brand); text-decoration-color: var(--brand); }
+            /* figures in report text; their queries are listed under Data sources */
+            .statement .num { font-weight: 600; font-variant-numeric: tabular-nums; }
+            .source-group + .source-group { margin-top: 12px; }
+            .source-group-title { margin: 0 0 6px; font-size: 12.5px; color: var(--text-2); }
 
             .composer-wrap { flex: none; padding: 10px 24px 14px; background: linear-gradient(to bottom, rgba(246, 247, 249, 0), var(--bg) 30%); }
             .composer {
@@ -960,7 +957,7 @@
                     <article class="lp-card reveal" style="--d: 0.08s">
                         <span class="lp-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg></span>
                         <h3>Reports you can check</h3>
-                        <p>Charts, ruled-out factors and limitations included. A Critic verifies the numbers, and each one links to its data.</p>
+                        <p>Charts, ruled-out factors and limitations included. A Critic verifies the numbers, and every query behind them is listed.</p>
                     </article>
                     <article class="lp-card reveal" style="--d: 0.16s">
                         <span class="lp-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg></span>
@@ -984,7 +981,7 @@
                             <ul>
                                 <li>Root-cause reports with evidence</li>
                                 <li>Ad-hoc questions without writing SQL</li>
-                                <li>Every number traceable to its query</li>
+                                <li>Every query behind a report listed</li>
                             </ul>
                         </article>
                         <div class="lp-aud-grid">
@@ -1386,7 +1383,7 @@
                             <h2>What would you like to analyze?</h2>
                             <p class="lede">
                                 Ask for figures, rankings and trends, or ask why a metric changed. Answers use the
-                                governed metric definitions, and every number links to the query that produced it.
+                                governed metric definitions, and every query behind a report is listed under Data sources.
                             </p>
                             <h3 class="examples-title">Try an example</h3>
                             <div class="examples" id="examples"></div>
@@ -1750,7 +1747,7 @@
                     q.elapsed_ms != null ? fact("Duration", `${Math.round(q.elapsed_ms)} ms`) : null,
                 );
                 const parts = [
-                    el("p", { class: "drawer-intro", text: "Every figure in an answer is copied from a logged query result. This is the query and the rows it returned." }),
+                    el("p", { class: "drawer-intro", text: "This is a logged query and the rows it returned. Figures in a report are verified against queries like this one; all of them are listed under Data sources." }),
                     facts,
                 ];
                 if (q.error) parts.push(el("div", { class: "notice crit" }, icon("alert"), el("div", { text: q.error })));
@@ -1916,7 +1913,7 @@
                 }, icon("database", 13), text || queryId);
             }
 
-            /** Statement text with {key} placeholders; each number opens its source query. */
+            /** Statement text with {key} placeholders; numbers are shown in bold. */
             function statement(st, tagName = "span") {
                 const node = el(tagName, { class: "statement" });
                 if (!st) return node;
@@ -1932,11 +1929,7 @@
                         node.append(`{${piece}}`);
                         return;
                     }
-                    node.append(el("button", {
-                        type: "button", class: "num-link", text: n.display,
-                        title: `Source: ${n.query_id} · click to view`,
-                        onclick: () => openEvidence(n.query_id),
-                    }));
+                    node.append(el("strong", { class: "num", text: n.display }));
                 });
                 return node;
             }
@@ -2108,7 +2101,7 @@
                 ];
                 box.append(el("div", { class: "kpis" }, kpis.map((k) => el("div", { class: "kpi" },
                     el("div", { class: "kpi-label", text: k.label }),
-                    el("button", { type: "button", class: "kpi-value", text: k.value, title: `Source: ${an.query_id}`, onclick: () => an.query_id && openEvidence(an.query_id) })))));
+                    el("div", { class: "kpi-value", text: k.value })))));
 
                 const causes = a.root_causes || [];
                 if (causes.length) {
@@ -2306,7 +2299,7 @@
                 if ((s.kpis || []).length) {
                     node.append(el("div", { class: "kpis" }, s.kpis.map((k) => el("div", { class: "kpi" },
                         el("div", { class: "kpi-label", text: k.label }),
-                        el("button", { type: "button", class: "kpi-value", text: k.display, title: `Source: ${k.query_id}`, onclick: () => openEvidence(k.query_id) })))));
+                        el("div", { class: "kpi-value", text: k.display })))));
                 }
                 if ((s.findings || []).length) {
                     node.append(el("h4", { text: "Key findings" }), el("ol", { class: "findings" }, s.findings.map((f) => el("li", {}, statement(f)))));
@@ -2361,6 +2354,29 @@
                 return el("details", { class: "fold report-fold" }, el("summary", {}, "Data notes and definitions"), parts);
             }
 
+            /** Source queries grouped by the analysis step that ran them; the rest go under "Other queries". */
+            function dataSources(app, queries) {
+                const group = (title, ids) => el("div", { class: "source-group" },
+                    el("p", { class: "source-group-title", text: title }),
+                    el("div", { class: "source-list" }, ids.map((q) => sourceButton(q))));
+                const groups = [];
+                const grouped = new Set();
+                for (const path of app.attribution_paths || []) {
+                    for (const s of path.steps || []) {
+                        if (!(s.query_ids || []).length) continue;
+                        s.query_ids.forEach((q) => grouped.add(q));
+                        const filters = Object.entries(s.filters || {}).map(([k, v]) => `${dimLabel(k) || k} = ${v}`);
+                        const title = [`Step ${s.step_id.replace("step_", "")}`, STEP_KIND[s.kind] || s.kind,
+                            metricLabel(s.metric) + (s.dimension ? ` by ${dimLabel(s.dimension)}` : "") + (filters.length ? ` (${filters.join(", ")})` : "")]
+                            .join(" · ") + ` · ${s.query_ids.length} ${s.query_ids.length === 1 ? "query" : "queries"}`;
+                        groups.push(group(title, s.query_ids));
+                    }
+                }
+                const rest = queries.map((q) => q.query_id).filter((q) => !grouped.has(q));
+                if (rest.length) groups.push(group(groups.length ? "Other queries" : "Queries", rest));
+                return el("div", {}, groups);
+            }
+
             function appendix(app) {
                 if (!app) return null;
                 const parts = [];
@@ -2376,10 +2392,7 @@
                             el("td", { class: "wrap", text: s.reason || "" })))))));
                 }
                 const queries = app.queries || [];
-                if (queries.length) {
-                    parts.push(el("h4", { text: `Data sources (${queries.length})` }),
-                        el("div", { class: "source-list" }, queries.map((q) => sourceButton(q.query_id))));
-                }
+                if (queries.length) parts.push(el("h4", { text: `Data sources (${queries.length})` }), dataSources(app, queries));
                 return parts.length ? el("details", { class: "fold report-fold" }, el("summary", {}, "Appendix: analysis path and data sources"), parts) : null;
             }
 
