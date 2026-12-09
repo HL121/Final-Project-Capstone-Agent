@@ -37,7 +37,7 @@ Open the deployed agent and click **New analysis** before each task.
 
 ### Task 2: Explain a change with a verified report
 
-This task takes a minute or two.
+This task takes a few minutes.
 
 1. Enter: `Why did the conversion rate drop from 2026-08-03 to 2026-08-09? Please write a report.`
 2. Watch the progress steps (routing, attribution, report, Critic), then read the report.
@@ -76,5 +76,14 @@ Send these three messages in the same conversation:
 | Multi-Agent | Router pattern; Parallel fan-out; Generator/Critic pattern | The Planner routes each question to the Query or Attribution agent. A question with several parts is split up and the parts run concurrently. The Report Agent drafts the report, and the Critic audits every number and claim and returns it for revision | `agent/planner_agent/planner_routing.py`, `agent/planner_agent/planner.py`, `agent/report_agent/report_agent.py`, `agent/critic_agent/critic.py` |
 | Memory and Context | Memory across sessions; Context trimming | Each finished turn is saved as a short summary of question, metrics, period and status, with no data rows, in Firestore. Follow-ups read only the last few turns of the chat. "My previous analysis" reads a few matching past analyses from other chats. The question is rewritten into a standalone one, so downstream agents never see the history | `agent/memory_feature/memory.py`, `agent/memory_feature/memory_store.py` |
 | Coding Agents | Using your own MCP Server | Two MCP servers built for this project. The Metrics server serves metric definitions and runs SQL. The Events server searches the business event log. The Query Agent uses the Metrics server, and the Attribution Agent uses both | `MCP/metrics/server.py`, `MCP/events/server.py` |
-| Evaluation | Offline eval suite | Gold dataset of injected anomalies with a hidden answer key, checked deterministically. TODO: add details once the eval code is pushed | TODO |
+| Evaluation | Offline eval suite | A benchmark of 33 cases across 25 scenarios of injected business events, each asked in three wordings, with a separate answer key the agent never sees. The harness runs every question through the Planner, records full traces of model and tool calls, and scores routing, metric values, contributions, event recall and precision, report number provenance, workflow steps, latency and cost with deterministic checks. Saved runs can be rescored without calling the model | `evaluation/runner.py`, `evaluation/scorers.py`, `evaluation/tracing.py`, `data/benchmark/benchmark.json`, `evaluation/report.md` |
 | Tools and Harnesses | Structured output | Every agent returns a typed Pydantic object (route decision, SQL plan, investigation step, report draft, critic verdict), which code validates before using | `agent/planner_agent/planner_routing.py`, `agent/report_agent/report_agent.py`, `agent/critic_agent/critic.py` |
+
+## Evaluation results
+
+Full results are in [`evaluation/report.md`](evaluation/report.md), and the design and risks are in [`DESIGN.md`](DESIGN.md). In brief, over 99 trials (33 cases, three wordings each):
+
+- Execution passed in 93 trials. Every trial that the Planner routed correctly also matched the reference metric values and baselines.
+- The wording of a question still affects routing: Planner passes ranged from 19 to 31 of 33 across the three wordings.
+- Event attribution needs human review before acting on it: 44.8% of expected event links were recovered, and 60.3% of predicted links with known labels were correct.
+- Median task time was about two and a half minutes, at about $0.46 of model cost per trial.

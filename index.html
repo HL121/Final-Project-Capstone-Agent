@@ -248,6 +248,16 @@
             .welcome h2 { font-size: 26px; line-height: 1.25; font-weight: 650; letter-spacing: -0.02em; }
             .lede { margin-top: 10px; color: var(--text-2); font-size: 15px; max-width: 640px; }
             #welcome-notice .notice { margin-top: 16px; }
+            .examples-title { font-size: 12px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; margin: 24px 0 10px; }
+            .examples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+            .example {
+                display: flex; flex-direction: column; gap: 6px; text-align: left;
+                padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+                transition: border-color 0.12s, box-shadow 0.12s;
+            }
+            .example:hover { border-color: var(--brand-line); box-shadow: var(--shadow); }
+            .example-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--brand); }
+            .example-q { font-size: 13.5px; color: var(--text); }
             .drill { margin-top: 24px; padding: 16px 20px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
             .drill-title { font-size: 12px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
             .drill svg { display: block; width: 100%; height: auto; margin-top: 10px; overflow: visible; }
@@ -565,6 +575,7 @@
                 .report > * { padding-left: 16px; padding-right: 16px; }
                 .report > details.report-fold { margin-left: 16px; margin-right: 16px; }
                 .composer-hint { display: none; }
+                .examples { grid-template-columns: 1fr; }
             }
 
             @media print {
@@ -1377,6 +1388,8 @@
                                 Ask for figures, rankings and trends, or ask why a metric changed. Answers use the
                                 governed metric definitions, and every number links to the query that produced it.
                             </p>
+                            <h3 class="examples-title">Try an example</h3>
+                            <div class="examples" id="examples"></div>
                             <figure class="drill" aria-label="How DeltaLens explains a change">
                                 <p class="drill-title">How a change gets explained</p>
                                 <svg viewBox="0 8 760 160" aria-hidden="true">
@@ -2860,6 +2873,15 @@
                 if (force || near) thread.scrollTop = thread.scrollHeight;
             }
 
+            const KIND_ICONS = { query: "query", attribution: "trend", compound: "report" };
+
+            function renderWelcome(meta) {
+                $("examples").replaceChildren(...(meta.examples || []).map((ex) => el("button", {
+                    type: "button", class: "example",
+                    onclick: () => fillComposer(ex.question, true),
+                }, el("span", { class: "example-kind" }, icon(KIND_ICONS[ex.kind] || "chat", 14), ex.label), el("span", { class: "example-q", text: ex.question }))));
+            }
+
             function fillComposer(text, send = false) {
                 const input = $("input");
                 input.value = text;
@@ -2931,6 +2953,7 @@
                 try {
                     state.meta = await api("/api/meta");
                     setCatalog(state.meta);
+                    renderWelcome(state.meta);
                     $("data-cutoff").textContent = `Data through ${state.meta.last_day}`;
                     $("data-cutoff").hidden = false;
                 } catch {

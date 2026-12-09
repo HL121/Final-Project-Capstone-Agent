@@ -76,14 +76,12 @@ HEARTBEAT_SECONDS = 15
 QUERY_ID = re.compile(r"\bq_[0-9a-f]{8}\b")
 
 EXAMPLES = [
+    {"kind": "query", "label": "Single figure",
+     "question": "What was paid GMV on 2026-11-20?"},
     {"kind": "query", "label": "Ranking",
      "question": "What were the top 5 categories by paid GMV in the last 7 days?"},
-    {"kind": "query", "label": "Trend",
-     "question": "Show daily orders by browser for 2026-11-12 to 2026-11-25."},
     {"kind": "attribution", "label": "Explain a change",
-     "question": "Why did paid GMV change from 2026-10-12 to 2026-10-14? Please write a report."},
-    {"kind": "compound", "label": "Several questions",
-     "question": "What was paid GMV last week, and why did conversion rate change last week?"},
+     "question": "Why did the cancel rate increase from 2025-02-17 to 2025-02-23? Please write a report."},
 ]
 
 
