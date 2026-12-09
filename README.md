@@ -78,12 +78,3 @@ Send these three messages in the same conversation:
 | Coding Agents | Using your own MCP Server | Two MCP servers built for this project. The Metrics server serves metric definitions and runs SQL. The Events server searches the business event log. The Query Agent uses the Metrics server, and the Attribution Agent uses both | `MCP/metrics/server.py`, `MCP/events/server.py` |
 | Evaluation | Offline eval suite | A benchmark of 33 cases across 25 scenarios of injected business events, each asked in three wordings, with a separate answer key the agent never sees. The harness runs every question through the Planner, records full traces of model and tool calls, and scores routing, metric values, contributions, event recall and precision, report number provenance, workflow steps, latency and cost with deterministic checks. Saved runs can be rescored without calling the model | `evaluation/runner.py`, `evaluation/scorers.py`, `evaluation/tracing.py`, `data/benchmark/benchmark.json`, `evaluation/report.md` |
 | Tools and Harnesses | Structured output | Every agent returns a typed Pydantic object (route decision, SQL plan, investigation step, report draft, critic verdict), which code validates before using | `agent/planner_agent/planner_routing.py`, `agent/report_agent/report_agent.py`, `agent/critic_agent/critic.py` |
-
-## Evaluation results
-
-Full results are in [`evaluation/report.md`](evaluation/report.md), and the design and risks are in [`DESIGN.md`](DESIGN.md). In brief, over 99 trials (33 cases, three wordings each):
-
-- Execution passed in 93 trials. Every trial that the Planner routed correctly also matched the reference metric values and baselines.
-- The wording of a question still affects routing: Planner passes ranged from 19 to 31 of 33 across the three wordings.
-- Event attribution needs human review before acting on it: 44.8% of expected event links were recovered, and 60.3% of predicted links with known labels were correct.
-- Median task time was about two and a half minutes, at about $0.46 of model cost per trial.
