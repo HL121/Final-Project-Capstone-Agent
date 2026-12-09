@@ -8,7 +8,10 @@
         <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b4fd8'/%3E%3Cpath d='M9 22v-5M16 22V10M23 22v-8' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <script>
+            if (new URLSearchParams(location.search).has("chat")) document.documentElement.setAttribute("data-skip-landing", "");
+        </script>
         <style>
             /* DeltaLens analysis workspace. Neutral surfaces, one brand blue, status colors only for status. */
 
@@ -244,20 +247,21 @@
             .eyebrow { font-size: 12px; font-weight: 600; color: var(--brand); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 8px; }
             .welcome h2 { font-size: 26px; line-height: 1.25; font-weight: 650; letter-spacing: -0.02em; }
             .lede { margin-top: 10px; color: var(--text-2); font-size: 15px; max-width: 640px; }
-            .capabilities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 24px; }
-            .capability { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
-            .capability h3 { font-size: 13.5px; font-weight: 600; margin-bottom: 4px; }
-            .capability p { color: var(--text-2); font-size: 13px; }
-            .examples-title { font-size: 12px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; margin: 28px 0 10px; }
-            .examples { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-            .example {
-                display: flex; flex-direction: column; gap: 6px; text-align: left;
-                padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
-                transition: border-color 0.12s, box-shadow 0.12s;
-            }
-            .example:hover { border-color: var(--brand-line); box-shadow: var(--shadow); }
-            .example-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--brand); }
-            .example-q { font-size: 13.5px; color: var(--text); }
+            #welcome-notice .notice { margin-top: 16px; }
+            .drill { margin-top: 24px; padding: 16px 20px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+            .drill-title { font-size: 12px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+            .drill svg { display: block; width: 100%; height: auto; margin-top: 10px; overflow: visible; }
+            .drill figcaption { margin-top: 10px; font-size: 12.5px; color: var(--text-3); }
+            .drill text { font-family: var(--sans); }
+            .drill .a { animation: drill-in 10s cubic-bezier(0.2, 0.7, 0.2, 1) infinite both; animation-delay: var(--t, 0s); }
+            .drill .grow { transform-box: fill-box; transform-origin: left center; animation-name: drill-grow; }
+            .drill .wire { stroke-dasharray: 120; animation-name: drill-wire; }
+            .drill .ping { transform-box: fill-box; transform-origin: center; animation-name: drill-ping; }
+            @keyframes drill-in { 0% { opacity: 0; transform: translateX(-6px); } 6%, 84% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; transform: none; } }
+            @keyframes drill-grow { 0% { opacity: 0; transform: scaleX(0); } 7%, 84% { opacity: 1; transform: scaleX(1); } 92%, 100% { opacity: 0; transform: scaleX(1); } }
+            @keyframes drill-wire { 0% { opacity: 1; stroke-dashoffset: 120; } 7%, 84% { opacity: 1; stroke-dashoffset: 0; } 92%, 100% { opacity: 0; stroke-dashoffset: 0; } }
+            @keyframes drill-ping { 0% { opacity: 0.7; transform: scale(0.6); } 12% { opacity: 0; transform: scale(1.8); } 100% { opacity: 0; transform: scale(1.8); } }
+            @media (prefers-reduced-motion: reduce) { .drill .a { animation: none; } .drill .ping { display: none; } }
 
             .turn.user { display: flex; justify-content: flex-end; }
             .turn.user .bubble {
@@ -556,7 +560,6 @@
                 .app.sidebar-collapsed .sidebar { visibility: visible; }
                 .app.sidebar-open .sidebar { transform: none; }
                 .app.sidebar-open .sidebar-scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgba(16, 24, 40, 0.28); }
-                .capabilities, .examples { grid-template-columns: 1fr; }
                 .thread-inner { padding: 20px 14px 32px; }
                 .composer-wrap { padding: 8px 12px 10px; }
                 .report > * { padding-left: 16px; padding-right: 16px; }
@@ -570,19 +573,782 @@
                 .thread { overflow: visible; }
                 body { background: #fff; }
             }
+
+            .landing {
+                --ink: #16202e;
+                --ink-2: #4a5567;
+                --ink-3: #7b8696;
+                --serif: "Lora", Georgia, "Times New Roman", serif;
+                --nav-h: 68px;
+                position: fixed; inset: 0; z-index: 80;
+                overflow-x: hidden; overflow-y: auto;
+                background: #f3f5f8; color: var(--ink);
+                transform-origin: 50% 45%;
+            }
+            .landing.leaving { pointer-events: none; overflow: hidden; box-shadow: 0 40px 120px rgba(10, 20, 40, 0.35); }
+            button.brand { background: none; border: 0; border-radius: 8px; text-align: left; color: inherit; }
+            button.brand:hover { background: var(--line-2); }
+
+            .lp-nav {
+                position: sticky; top: 0; z-index: 10; height: var(--nav-h);
+                display: flex; align-items: center; gap: 36px;
+                padding: 0 clamp(20px, 5vw, 64px);
+                transition: background 0.3s, box-shadow 0.3s;
+            }
+            .lp-nav.scrolled {
+                background: rgba(243, 245, 248, 0.74);
+                -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+                box-shadow: 0 1px 0 rgba(22, 32, 46, 0.07);
+            }
+            .lp-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
+            .lp-brand .brand-name { font-size: 17px; }
+            .lp-links { display: flex; gap: 28px; margin-right: auto; }
+            .lp-links a { color: var(--ink-2); text-decoration: none; font-size: 14.5px; transition: color 0.2s; }
+            .lp-links a:hover { color: var(--ink); }
+            .lp-cta {
+                border: 0; border-radius: 999px; padding: 9px 18px;
+                background: var(--ink); color: #fff; font-weight: 600; font-size: 14px;
+                box-shadow: 0 8px 18px -8px rgba(22, 32, 46, 0.6);
+                transition: transform 0.2s, background 0.2s;
+            }
+            .lp-cta:hover { background: #000; transform: translateY(-1px); }
+
+            .lp-hero {
+                position: relative; isolation: isolate; overflow: hidden;
+                height: 100vh; height: 100dvh; min-height: 640px; margin-top: calc(-1 * var(--nav-h));
+                background: linear-gradient(180deg, #d9e1ea 0%, #e9eef3 34%, #f1f4f7 70%, #f3f5f8 100%);
+            }
+            .lp-hero::before {
+                content: ""; position: absolute; inset: 0; z-index: 0;
+                background: radial-gradient(55% 40% at 50% 30%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0));
+            }
+            .lp-layers { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+            .lp-layer { position: absolute; inset: -3% -3% -2%; will-change: transform; }
+            .lp-layer canvas { display: block; width: 100%; height: 100%; }
+            .lp-mist {
+                position: absolute; border-radius: 50%; pointer-events: none;
+                background: radial-gradient(closest-side, rgba(244, 247, 250, 0.95), rgba(244, 247, 250, 0));
+                animation: lp-drift 38s ease-in-out infinite alternate;
+            }
+            .lp-mist.m1 { width: 70vw; height: 30vh; left: -10vw; top: 40%; }
+            .lp-mist.m2 { width: 60vw; height: 26vh; right: -12vw; top: 50%; animation-duration: 46s; animation-direction: alternate-reverse; }
+            .lp-mist.m3 { width: 80vw; height: 26vh; left: 10vw; top: 60%; animation-duration: 52s; }
+            .lp-mist.m4 { width: 70vw; height: 24vh; left: -20vw; top: 72%; animation-duration: 42s; animation-direction: alternate-reverse; }
+            .lp-mist.m5 { width: 110vw; height: 30vh; left: -5vw; top: 82%; animation-duration: 60s; }
+            @keyframes lp-drift { from { transform: translateX(-6vw); } to { transform: translateX(8vw); } }
+            .lp-pin { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; }
+            .lp-pin-tag {
+                font: 500 11.5px/1 var(--mono); letter-spacing: 0.04em; color: var(--ink);
+                padding: 7px 10px; border-radius: 999px; white-space: nowrap;
+                background: rgba(255, 255, 255, 0.78); border: 1px solid rgba(255, 255, 255, 0.95);
+                -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+                box-shadow: 0 6px 18px -8px rgba(22, 32, 46, 0.35);
+            }
+            .lp-pin-tag b { color: var(--brand); font-weight: 700; margin-right: 4px; }
+            .lp-pin-stem { width: 1px; height: 30px; background: linear-gradient(rgba(27, 79, 216, 0.6), rgba(27, 79, 216, 0.15)); }
+            .lp-pin-dot { width: 9px; height: 9px; margin-bottom: -4.5px; border-radius: 50%; background: #fff; border: 2px solid var(--brand); animation: lp-ping 2.4s ease-out infinite; }
+            @keyframes lp-ping { 0% { box-shadow: 0 0 0 0 rgba(27, 79, 216, 0.45); } 100% { box-shadow: 0 0 0 12px rgba(27, 79, 216, 0); } }
+
+            .lp-hero-inner {
+                position: relative; z-index: 3; height: 100%;
+                display: flex; flex-direction: column; align-items: center; justify-content: center;
+                padding: calc(var(--nav-h) + 12px) 24px 120px; text-align: center; will-change: opacity, transform;
+            }
+            .lp-hero-inner > * { animation: lp-in 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+            .lp-hero-inner > :nth-child(2) { animation-delay: 0.1s; }
+            .lp-hero-inner > :nth-child(3) { animation-delay: 0.22s; }
+            .lp-hero-inner > :nth-child(4) { animation-delay: 0.32s; }
+            .lp-hero-inner > :nth-child(5) { animation-delay: 0.45s; }
+            .lp-hero-inner > :nth-child(6) { animation-delay: 0.55s; }
+            @keyframes lp-in { from { opacity: 0; filter: blur(14px); transform: translateY(14px); } }
+            .lp-eyebrow {
+                display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px;
+                font: 500 11.5px/1 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2);
+                background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(22, 32, 46, 0.1);
+                -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+            }
+            .lp-eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px rgba(27, 79, 216, 0.18); }
+            .lp-title {
+                margin-top: 22px; font-family: var(--serif); font-weight: 500;
+                font-size: clamp(54px, 8vw, 104px); line-height: 1.05; letter-spacing: -0.02em; color: #121c2c;
+            }
+            .lp-title span { color: var(--brand); }
+            .lp-tagline { margin-top: 14px; font-family: var(--serif); font-size: clamp(20px, 2.2vw, 26px); color: #263246; }
+            .lp-sub {
+                max-width: 600px; margin-top: 14px; font-family: var(--serif); font-size: 17.5px; line-height: 1.7; color: #646d7a;
+                text-shadow: 0 0 12px #f3f5f8, 0 0 4px #f3f5f8;
+            }
+
+            .orb-wrap { position: relative; width: 176px; height: 176px; margin-top: 30px; display: grid; place-items: center; }
+            .orb-halo {
+                position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(27, 79, 216, 0.3);
+                animation: orb-halo 3.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+            }
+            .orb-halo + .orb-halo { animation-delay: 1.7s; }
+            @keyframes orb-halo { from { transform: scale(0.7); opacity: 0.9; } to { transform: scale(1.35); opacity: 0; } }
+            .orb-ring {
+                position: absolute; inset: 14px; border-radius: 50%;
+                background: conic-gradient(from 0deg, rgba(255, 255, 255, 0) 0deg, rgba(255, 255, 255, 0.95) 70deg, rgba(110, 150, 255, 0.7) 140deg, rgba(255, 255, 255, 0) 220deg);
+                -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+                mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+                animation: spin 7s linear infinite;
+            }
+            .orb {
+                --hx: 34%; --hy: 26%;
+                position: relative; width: 128px; height: 128px; padding: 0; border: 0; border-radius: 50%;
+                display: grid; place-items: center; color: #fff;
+                background:
+                    radial-gradient(circle at var(--hx) var(--hy), rgba(255, 255, 255, 0.95) 0, rgba(255, 255, 255, 0.42) 11%, rgba(255, 255, 255, 0) 33%),
+                    radial-gradient(circle at 50% 112%, rgba(150, 190, 255, 0.9) 0, rgba(150, 190, 255, 0) 48%),
+                    radial-gradient(circle at 42% 36%, #5584f6 0%, #1b4fd8 46%, #0a2061 100%);
+                box-shadow:
+                    inset 0 -20px 32px rgba(4, 14, 48, 0.55),
+                    inset 0 10px 18px rgba(255, 255, 255, 0.28),
+                    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+                    0 32px 52px -18px rgba(13, 40, 120, 0.7),
+                    0 10px 22px -8px rgba(13, 40, 120, 0.38);
+                transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s;
+            }
+            .orb::after {
+                content: ""; position: absolute; left: 16%; right: 16%; bottom: -30px; height: 16px; border-radius: 50%; z-index: -1;
+                background: radial-gradient(closest-side, rgba(13, 30, 80, 0.38), rgba(13, 30, 80, 0));
+                transition: transform 0.4s, opacity 0.4s;
+            }
+            .orb:hover { transform: translateY(-5px) scale(1.04); }
+            .orb:hover::after { transform: translateY(5px) scale(0.84); opacity: 0.65; }
+            .orb:active { transform: scale(0.95); box-shadow: inset 0 -12px 26px rgba(4, 14, 48, 0.65), inset 0 14px 22px rgba(255, 255, 255, 0.2), 0 14px 26px -12px rgba(13, 40, 120, 0.6); }
+            .orb:focus-visible { outline: 2px solid #fff; outline-offset: 4px; box-shadow: 0 0 0 6px var(--brand); }
+            .orb-glyph { font-family: var(--serif); font-size: 40px; line-height: 0.9; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
+            .orb-text { margin-top: -14px; font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0.92; }
+            .orb-caption { margin-top: 22px; font-size: 13px; letter-spacing: 0.04em; color: var(--ink-2); }
+
+            .lp-scroll {
+                position: absolute; left: 50%; bottom: 26px; z-index: 3; transform: translateX(-50%);
+                display: grid; justify-items: center; gap: 4px; text-decoration: none;
+                font-family: var(--serif); font-size: 16px; color: var(--ink-2);
+            }
+            .lp-scroll svg { animation: lp-bob 2.2s ease-in-out infinite; }
+            @keyframes lp-bob { 50% { transform: translateY(5px); } }
+
+            .lp-section { max-width: 1180px; margin: 0 auto; padding: clamp(72px, 10vw, 128px) clamp(20px, 6vw, 72px); }
+            .lp-kicker { font: 500 12px/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--brand); }
+            .lp-h2 { margin-top: 16px; font-family: var(--serif); font-weight: 500; font-size: clamp(32px, 3.8vw, 48px); line-height: 1.2; letter-spacing: -0.01em; }
+            .lp-h2 span { color: var(--brand); }
+            .lp-lead { max-width: 620px; margin-top: 18px; font-family: var(--serif); font-size: 18px; line-height: 1.75; color: #646d7a; }
+
+            .lp-promise { display: grid; grid-template-columns: 1.05fr 1fr; gap: clamp(32px, 6vw, 84px); align-items: center; }
+            .lp-points { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 14px; }
+            .lp-points li { position: relative; padding-left: 26px; color: var(--ink-2); font-size: 15.5px; }
+            .lp-points li::before { content: ""; position: absolute; left: 0; top: 9px; width: 12px; height: 2px; border-radius: 2px; background: var(--brand); }
+            .lp-points b { color: var(--ink); font-weight: 600; }
+            .lp-demo {
+                display: grid; gap: 14px; padding: 22px; border-radius: 22px; background: #fff;
+                border: 1px solid rgba(22, 32, 46, 0.08);
+                box-shadow: 0 40px 70px -36px rgba(16, 24, 40, 0.4), 0 2px 6px rgba(16, 24, 40, 0.05);
+            }
+            .lp-demo-head { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
+            .lp-demo-head .lp-tag { margin-left: auto; }
+            .lp-q { justify-self: end; max-width: 86%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--brand); color: #fff; font-size: 14px; }
+            .lp-trace { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 500 11.5px/1 var(--mono); color: var(--ink-3); }
+            .lp-trace span { padding: 5px 9px; border-radius: 999px; background: #f1f4f8; color: var(--ink-2); }
+            .lp-trace i { width: 10px; height: 1px; background: #c3cad4; }
+            .lp-answer { display: grid; gap: 10px; padding: 16px; border-radius: 14px; border: 1px solid #e6e9ee; background: linear-gradient(#fff, #fbfcfd); }
+            .lp-answer h4 { font-size: 15px; font-weight: 600; }
+            .lp-answer p { font-size: 13.5px; color: var(--ink-2); }
+            .lp-answer svg { width: 100%; height: auto; display: block; }
+            .lp-legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-3); }
+            .lp-legend span::before { content: ""; display: inline-block; width: 10px; height: 2px; margin-right: 6px; vertical-align: middle; background: currentColor; }
+            .lp-legend .a { color: var(--brand); }
+            .lp-legend .b { color: #9aa4b2; }
+            .lp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+            .lp-tag { padding: 3px 9px; border-radius: 999px; font-size: 12px; background: #f1f4f8; color: var(--ink-2); }
+            .lp-tag.ok { background: var(--good-bg); color: var(--good); }
+            .lp-tag.ev { background: var(--brand-soft); color: var(--brand); }
+
+            .lp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 52px; }
+            .lp-card {
+                padding: 26px 24px 28px; border-radius: 20px; background: rgba(255, 255, 255, 0.82);
+                border: 1px solid rgba(22, 32, 46, 0.07);
+                box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 16px 36px -22px rgba(16, 24, 40, 0.22);
+                transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s;
+            }
+            .lp-card:hover { transform: translateY(-4px); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 26px 48px -24px rgba(16, 24, 40, 0.3); }
+            .lp-card h3 { margin-top: 18px; font-size: 17px; font-weight: 600; letter-spacing: -0.005em; }
+            .lp-card p { margin-top: 8px; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); }
+            .lp-ico {
+                width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: var(--brand);
+                background: linear-gradient(145deg, #f3f6fe, #dfe8fb);
+                box-shadow: inset 0 1px 0 #fff, 0 6px 14px -6px rgba(27, 79, 216, 0.4);
+            }
+
+            .lp-band { background: #fff; border-block: 1px solid rgba(22, 32, 46, 0.06); }
+            .lp-aud { display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; margin-top: 52px; }
+            .lp-aud-main {
+                position: relative; overflow: hidden; padding: 32px; border-radius: 24px; color: #fff;
+                background:
+                    radial-gradient(80% 60% at 85% 10%, rgba(120, 160, 255, 0.35), rgba(120, 160, 255, 0)),
+                    radial-gradient(70% 50% at 10% 100%, rgba(200, 215, 235, 0.22), rgba(200, 215, 235, 0)),
+                    linear-gradient(160deg, #1d2d48, #0f1a2c);
+                box-shadow: 0 40px 70px -40px rgba(10, 20, 40, 0.7);
+            }
+            .lp-aud-main .lp-pill { display: inline-block; padding: 5px 11px; border-radius: 999px; font: 500 11px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.85); }
+            .lp-aud-main h3 { margin-top: 22px; font-family: var(--serif); font-weight: 500; font-size: 34px; line-height: 1.15; }
+            .lp-aud-main p { margin-top: 14px; color: rgba(255, 255, 255, 0.76); font-size: 15px; line-height: 1.65; }
+            .lp-aud-main ul { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 10px; }
+            .lp-aud-main li { display: flex; gap: 10px; align-items: center; font-size: 14.5px; color: rgba(255, 255, 255, 0.92); }
+            .lp-aud-main li::before { content: ""; width: 18px; height: 18px; flex: none; border-radius: 50%; background: rgba(120, 160, 255, 0.25) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 11px no-repeat; }
+            .lp-aud-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+            .lp-aud-grid .lp-card h3 { margin-top: 0; }
+            .lp-any {
+                display: grid; grid-template-columns: 1fr 1.2fr; gap: 32px; align-items: center; margin-top: 18px;
+                padding: 28px 32px; border-radius: 24px; background: linear-gradient(120deg, #eef3fd, #f6f8fb); border: 1px solid var(--brand-line);
+            }
+            .lp-any h3 { font-family: var(--serif); font-weight: 500; font-size: 26px; line-height: 1.25; }
+            .lp-any p { margin-top: 8px; color: var(--ink-2); font-size: 15px; }
+            .lp-chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+            .lp-chips li { padding: 8px 14px; border-radius: 999px; background: #fff; border: 1px solid rgba(22, 32, 46, 0.08); font-size: 14px; color: var(--ink-2); box-shadow: 0 4px 10px -8px rgba(16, 24, 40, 0.3); }
+
+            .lp-steps { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; margin-top: 56px; counter-reset: step; }
+            .lp-steps::before { content: ""; position: absolute; top: 22px; left: 70px; right: 0; height: 1px; background: linear-gradient(90deg, var(--brand-line), rgba(201, 216, 248, 0)); }
+            .lp-step { position: relative; padding-top: 70px; }
+            .lp-step::before { counter-increment: step; content: "0" counter(step); position: absolute; top: 0; left: 0; font-family: var(--serif); font-size: 36px; font-weight: 500; line-height: 1.1; color: var(--brand); }
+            .lp-step h3 { font-size: 18px; font-weight: 600; }
+            .lp-step .lp-agent { margin-top: 4px; font: 500 11.5px/1.4 var(--mono); color: var(--ink-3); }
+            .lp-step p { margin-top: 10px; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); }
+
+            .lp-foot { padding: 28px 24px 30px; text-align: center; font-size: 12.5px; color: var(--ink-3); border-top: 1px solid rgba(22, 32, 46, 0.07); }
+
+            .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: var(--d, 0s); }
+            .reveal.in { opacity: 1; transform: none; }
+
+            @media (max-width: 980px) {
+                .lp-links { display: none; }
+                .lp-nav { justify-content: space-between; }
+                .lp-promise, .lp-aud, .lp-any { grid-template-columns: 1fr; }
+                .lp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .lp-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+                .lp-steps::before { display: none; }
+            }
+            @media (max-width: 620px) {
+                .lp-grid, .lp-aud-grid, .lp-steps { grid-template-columns: 1fr; }
+                .lp-pin { display: none; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .reveal { opacity: 1; transform: none; transition: none; }
+                .lp-hero-inner > *, .lp-mist, .orb-halo, .orb-ring, .lp-pin-dot, .lp-scroll svg { animation: none; }
+            }
+            [data-skip-landing] .landing { display: none; }
         </style>
         <script defer src="https://cdn.jsdelivr.net/npm/vega@5"></script>
         <script defer src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
         <script defer src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
     </head>
     <body>
+        <div class="landing" id="landing">
+            <header class="lp-nav" id="lp-nav">
+                <a class="lp-brand" href="#lp-top"><span class="logo" aria-hidden="true"></span><span class="brand-name">Delta<span>Lens</span></span></a>
+                <nav class="lp-links" aria-label="Page sections">
+                    <a href="#lp-promise">Promise</a>
+                    <a href="#lp-highlights">Highlights</a>
+                    <a href="#lp-audience">Who it's for</a>
+                    <a href="#lp-how">How it works</a>
+                </nav>
+                <button type="button" class="lp-cta" data-enter>Open DeltaLens</button>
+            </header>
+
+            <section class="lp-hero" id="lp-top">
+                <div class="lp-layers" aria-hidden="true">
+                    <div class="lp-layer"><canvas></canvas></div>
+                    <div class="lp-mist m1"></div>
+                    <div class="lp-layer"><canvas></canvas></div>
+                    <div class="lp-mist m2"></div>
+                    <div class="lp-layer"><canvas></canvas></div>
+                    <div class="lp-mist m3"></div>
+                    <div class="lp-layer">
+                        <canvas></canvas>
+                        <span class="lp-pin" id="lp-pin" hidden><span class="lp-pin-tag"><b>Δ</b>change found</span><span class="lp-pin-stem"></span><span class="lp-pin-dot"></span></span>
+                    </div>
+                    <div class="lp-mist m4"></div>
+                    <div class="lp-layer"><canvas></canvas></div>
+                    <div class="lp-mist m5"></div>
+                </div>
+                <div class="lp-hero-inner" id="lp-hero-inner">
+                    <span class="lp-eyebrow"><i></i>Multi-agent metric analysis</span>
+                    <h1 class="lp-title">Delta<span>Lens</span></h1>
+                    <p class="lp-tagline">See why the number moved.</p>
+                    <p class="lp-sub">Ask in plain language. DeltaLens queries your metrics, traces a change to the segment and the event behind it, and hands you a report where every figure is checked.</p>
+                    <div class="orb-wrap">
+                        <span class="orb-halo"></span><span class="orb-halo"></span><span class="orb-ring"></span>
+                        <button type="button" class="orb" data-enter aria-label="Open DeltaLens"><span class="orb-glyph">Δ</span><span class="orb-text">Enter</span></button>
+                    </div>
+                </div>
+                <a class="lp-scroll" href="#lp-promise">
+                    <span>Scroll to explore</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </a>
+            </section>
+
+            <section class="lp-section lp-promise" id="lp-promise">
+                <div class="reveal">
+                    <p class="lp-kicker">The promise</p>
+                    <h2 class="lp-h2">From <span>“the number dropped”</span> to <span>“here is why”</span>, in one conversation.</h2>
+                    <p class="lp-lead">Dashboards show that a metric moved. Finding out why usually takes hours of slicing, joining and guessing. DeltaLens does that work for you and shows its evidence.</p>
+                    <ul class="lp-points">
+                        <li><b>Real change or noise.</b> Every move is first compared with recent baselines.</li>
+                        <li><b>Where and why.</b> The change is traced to the segment that moved and matched to business events.</li>
+                        <li><b>Nothing made up.</b> A Critic checks every number before the report reaches you.</li>
+                    </ul>
+                </div>
+                <div class="lp-demo reveal" style="--d: 0.15s" aria-label="Example analysis">
+                    <div class="lp-demo-head"><span class="logo small" aria-hidden="true"></span>DeltaLens<span class="lp-tag ok">Verified</span></div>
+                    <p class="lp-q">Why did this metric drop last week? Please write a report.</p>
+                    <div class="lp-trace"><span>Planner</span><i></i><span>Attribution</span><i></i><span>Report</span><i></i><span>Critic</span></div>
+                    <div class="lp-answer">
+                        <h4>One segment explains most of the decline</h4>
+                        <p>The other segments held steady. The drop starts right after a related business event.</p>
+                        <svg viewBox="0 0 320 92" role="img" aria-label="Illustration: one segment falls after a business event while the other segments stay flat">
+                            <line x1="0" y1="84" x2="320" y2="84" stroke="#e6e9ee" />
+                            <line x1="196" y1="6" x2="196" y2="84" stroke="#c9d8f8" stroke-dasharray="3 3" />
+                            <text x="202" y="14" font-size="9" fill="#1b4fd8" font-family="ui-monospace, Menlo, monospace">event</text>
+                            <polyline points="0,40 32,38 64,41 96,37 128,39 160,38 196,40 228,39 260,41 292,38 320,40" fill="none" stroke="#9aa4b2" stroke-width="2" stroke-linejoin="round" />
+                            <polyline points="0,30 32,28 64,31 96,27 128,29 160,28 196,30 228,52 260,64 292,66 320,68" fill="none" stroke="#1b4fd8" stroke-width="2.4" stroke-linejoin="round" />
+                            <circle cx="320" cy="68" r="3.5" fill="#1b4fd8" />
+                        </svg>
+                        <div class="lp-legend"><span class="a">Segment A</span><span class="b">Other segments</span></div>
+                        <div class="lp-tags"><span class="lp-tag ev">Related business event</span><span class="lp-tag">Ruled out: Segment B</span></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="lp-section" id="lp-highlights">
+                <div class="reveal">
+                    <p class="lp-kicker">Highlights</p>
+                    <h2 class="lp-h2">An analyst's workflow, <span>automated end to end</span>.</h2>
+                </div>
+                <div class="lp-grid">
+                    <article class="lp-card reveal">
+                        <span class="lp-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /><path d="M9 11h6M9 14h4" /></svg></span>
+                        <h3>Ask in plain language</h3>
+                        <p>Questions become read-only SQL over a shared metric registry, so “conversion rate” means the same thing every time.</p>
+                    </article>
+                    <article class="lp-card reveal" style="--d: 0.08s">
+                        <span class="lp-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4" /></svg></span>
+                        <h3>Real change or noise</h3>
+                        <p>Before explaining anything, DeltaLens compares the period with several recent baselines and tells you if the move is unusual.</p>
+                    </article>
+                    <article class="lp-card reveal" style="--d: 0.16s">
+                        <span class="lp-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="12" r="2" /><path d="M6 7v10M8 5h3a4 4 0 0 1 4 4v1" /></svg></span>
+                        <h3>Trace it to the source</h3>
+                        <p>It decomposes the change and drills into dimensions such as browser, category or region until it finds the segment that moved.</p>
+                    </article>
+                    <article class="lp-card reveal">
+                        <span class="lp-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M8 15h3" /></svg></span>
+                        <h3>Connect business events</h3>
+                        <p>Releases, campaigns and incidents from your event log are matched to the change by scope and timing.</p>
+                    </article>
+                    <article class="lp-card reveal" style="--d: 0.08s">
+                        <span class="lp-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg></span>
+                        <h3>Reports you can check</h3>
+                        <p>Charts, ruled-out factors and limitations included. A Critic verifies the numbers, and each one links to its data.</p>
+                    </article>
+                    <article class="lp-card reveal" style="--d: 0.16s">
+                        <span class="lp-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg></span>
+                        <h3>Follow-ups that remember</h3>
+                        <p>“What about the week before?” just works. Conversations keep their context and persist across sessions.</p>
+                    </article>
+                </div>
+            </section>
+
+            <div class="lp-band">
+                <section class="lp-section" id="lp-audience">
+                    <div class="reveal">
+                        <p class="lp-kicker">Who it's for</p>
+                        <h2 class="lp-h2">Built for analysts. <span>Open to anyone who asks why.</span></h2>
+                    </div>
+                    <div class="lp-aud">
+                        <article class="lp-aud-main reveal">
+                            <span class="lp-pill">Primary users</span>
+                            <h3>Business analysts</h3>
+                            <p>Skip the ritual of rebuilding pivots every time a number dips. Ask the question, review how DeltaLens reached its answer, and forward a report your stakeholders can verify themselves.</p>
+                            <ul>
+                                <li>Root-cause reports with evidence</li>
+                                <li>Ad-hoc questions without writing SQL</li>
+                                <li>Every number traceable to its query</li>
+                            </ul>
+                        </article>
+                        <div class="lp-aud-grid">
+                            <article class="lp-card reveal" style="--d: 0.05s"><h3>Product managers</h3><p>Check whether a release moved the funnel, and for whom.</p></article>
+                            <article class="lp-card reveal" style="--d: 0.1s"><h3>Growth and marketing</h3><p>See which channel, segment or campaign is behind a change.</p></article>
+                            <article class="lp-card reveal" style="--d: 0.15s"><h3>Operations</h3><p>Catch unusual cancel or return rates early and see where they started.</p></article>
+                            <article class="lp-card reveal" style="--d: 0.2s"><h3>Business leaders</h3><p>Get a clear, plain-language answer without waiting in the analytics queue.</p></article>
+                        </div>
+                    </div>
+                    <div class="lp-any reveal">
+                        <div>
+                            <h3>Any business, same agents</h3>
+                            <p>DeltaLens learns your business from a metric registry and an event log. Describe your metrics and dimensions, connect your events, and it is ready for a new domain.</p>
+                        </div>
+                        <ul class="lp-chips"><li>E-commerce</li><li>SaaS</li><li>Marketplaces</li><li>Fintech</li><li>Logistics</li><li>Media</li><li>Subscriptions</li></ul>
+                    </div>
+                </section>
+            </div>
+
+            <section class="lp-section" id="lp-how">
+                <div class="reveal">
+                    <p class="lp-kicker">How it works</p>
+                    <h2 class="lp-h2">A team of agents, <span>one answer</span>.</h2>
+                </div>
+                <div class="lp-steps">
+                    <div class="lp-step reveal"><h3>Plan</h3><p class="lp-agent">Planner</p><p>Reads the question, splits compound asks and sends each part to the right specialist.</p></div>
+                    <div class="lp-step reveal" style="--d: 0.06s"><h3>Query</h3><p class="lp-agent">Query agent</p><p>Writes safe, read-only SQL over defined metrics and returns tables and charts.</p></div>
+                    <div class="lp-step reveal" style="--d: 0.12s"><h3>Attribute</h3><p class="lp-agent">Attribution agent</p><p>Tests the change against baselines, drills into the segment that moved and finds related events.</p></div>
+                    <div class="lp-step reveal" style="--d: 0.18s"><h3>Report</h3><p class="lp-agent">Report agent</p><p>Turns the findings into a report with charts, ruled-out factors and limitations.</p></div>
+                    <div class="lp-step reveal" style="--d: 0.24s"><h3>Verify</h3><p class="lp-agent">Critic</p><p>Checks every figure against the evidence and sends the report back if something does not hold.</p></div>
+                </div>
+            </section>
+
+            <footer class="lp-foot">DeltaLens · Multi-agent analytics for metric changes</footer>
+        </div>
+
+        <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+            <filter id="px-out" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+                <feFlood x="1" y="1" width="2" height="2" />
+                <feComposite width="4" height="4" />
+                <feTile result="grid" />
+                <feComposite in="SourceGraphic" in2="grid" operator="in" />
+                <feMorphology operator="dilate" radius="1" />
+            </filter>
+            <filter id="px-in" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+                <feFlood x="1" y="1" width="2" height="2" />
+                <feComposite width="4" height="4" />
+                <feTile result="grid" />
+                <feComposite in="SourceGraphic" in2="grid" operator="in" />
+                <feMorphology operator="dilate" radius="1" />
+            </filter>
+        </svg>
+
+        <script type="module">
+            const landing = document.getElementById("landing");
+            const app = document.getElementById("app");
+            const hero = document.getElementById("lp-top");
+            const heroInner = document.getElementById("lp-hero-inner");
+            const nav = document.getElementById("lp-nav");
+            const layers = [...landing.querySelectorAll(".lp-layer")];
+            const pin = document.getElementById("lp-pin");
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+            const WAVES = [
+                { base: 0.5, amp: 0.075, color: "#d4dbe5", speed: 0.5, seed: 1.3 },
+                { base: 0.59, amp: 0.085, color: "#b2becd", speed: 0.65, seed: 2.6 },
+                { base: 0.68, amp: 0.09, color: "#8b9bb1", speed: 0.8, seed: 3.9 },
+                { base: 0.78, amp: 0.095, color: "#5e6f89", speed: 1, seed: 5.2, delta: true },
+                { base: 0.9, amp: 0.085, color: "#35445b", speed: 1.2, seed: 6.5 },
+            ];
+            const DELTA_AT = 0.64;
+            const FOG = [236, 241, 246];
+            const PAGE = [243, 245, 248];
+            const rgba = (c, a = 1) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
+            const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+            const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+            const smooth = (v) => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c); };
+
+            let canvases = [];
+            let heroInView = true;
+            let loop = 0;
+            let lastDraw = 0;
+            let pointer = [0, 0];
+
+            function sizeField() {
+                const ratio = Math.min(2, window.devicePixelRatio || 1);
+                canvases = layers.map((layer) => {
+                    const canvas = layer.querySelector("canvas");
+                    const width = canvas.clientWidth;
+                    const height = canvas.clientHeight;
+                    if (!width || !height) return null;
+                    canvas.width = Math.round(width * ratio);
+                    canvas.height = Math.round(height * ratio);
+                    const ctx = canvas.getContext("2d");
+                    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+                    return { ctx, width, height };
+                });
+            }
+
+            function waveY(wave, x, width, height, t) {
+                const u = x / width;
+                const p = t * wave.speed;
+                const v = 0.55 * Math.sin(u * 2.3 + wave.seed + p * 0.11)
+                    + 0.4 * Math.sin(u * 5.1 + wave.seed * 3 - p * 0.17)
+                    + 0.2 * Math.sin(u * 11.3 + wave.seed * 7 + p * 0.29)
+                    + 0.07 * Math.sin(u * 27 + wave.seed * 13 - p * 0.43);
+                let y = height * wave.base - height * wave.amp * v;
+                if (wave.delta) y += height * 0.085 * smooth((u - DELTA_AT) / 0.07);
+                return y;
+            }
+
+            function drawField(time) {
+                const t = time / 1000;
+                WAVES.forEach((wave, index) => {
+                    const target = canvases[index];
+                    if (!target) return;
+                    const { ctx, width, height } = target;
+                    ctx.clearRect(0, 0, width, height);
+                    const top = height * (wave.base - wave.amp * 1.4);
+
+                    if (index > 0) {
+                        const veil = ctx.createLinearGradient(0, top, 0, height);
+                        veil.addColorStop(0, rgba(FOG, 0));
+                        veil.addColorStop(0.45, rgba(FOG, 0.6));
+                        veil.addColorStop(1, rgba(FOG, 0.92));
+                        ctx.fillStyle = veil;
+                        ctx.fillRect(0, top, width, height - top);
+                    }
+
+                    const points = [];
+                    for (let x = 0; x <= width + 4; x += 4) points.push([x, waveY(wave, x, width, height, t)]);
+
+                    const color = hex(wave.color);
+                    const fill = ctx.createLinearGradient(0, top, 0, height * wave.base + height * 0.12);
+                    fill.addColorStop(0, rgba(color));
+                    fill.addColorStop(0.5, rgba(mix(color, FOG, 0.3)));
+                    fill.addColorStop(1, rgba(mix(color, FOG, 0.88)));
+                    ctx.beginPath();
+                    ctx.moveTo(0, height);
+                    for (const [x, y] of points) ctx.lineTo(x, y);
+                    ctx.lineTo(width, height);
+                    ctx.closePath();
+                    ctx.fillStyle = fill;
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+                    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+                    ctx.lineWidth = 1.2;
+                    ctx.stroke();
+
+                    if (index === 1 || index === 2) {
+                        ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+                        for (let x = 36; x < width; x += 72) {
+                            ctx.beginPath();
+                            ctx.arc(x, waveY(wave, x, width, height, t), 1.8, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+
+                    if (wave.delta) {
+                        const from = width * (DELTA_AT - 0.1);
+                        const line = ctx.createLinearGradient(from, 0, width, 0);
+                        line.addColorStop(0, "rgba(27, 79, 216, 0)");
+                        line.addColorStop(0.25, "rgba(27, 79, 216, 0.9)");
+                        line.addColorStop(1, "rgba(27, 79, 216, 0.55)");
+                        ctx.beginPath();
+                        points.filter(([x]) => x >= from).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+                        ctx.strokeStyle = line;
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        const x = width * DELTA_AT;
+                        pin.style.left = `${x}px`;
+                        pin.style.top = `${waveY(wave, x, width, height, t)}px`;
+                        pin.hidden = false;
+                    }
+
+                    if (index === WAVES.length - 1) {
+                        const floor = ctx.createLinearGradient(0, height * 0.8, 0, height);
+                        floor.addColorStop(0, rgba(PAGE, 0));
+                        floor.addColorStop(1, rgba(PAGE, 1));
+                        ctx.fillStyle = floor;
+                        ctx.fillRect(0, height * 0.8, width, height * 0.2);
+                    }
+                });
+            }
+
+            function tick(time) {
+                loop = 0;
+                if (time - lastDraw > 32) {
+                    lastDraw = time;
+                    drawField(time);
+                }
+                startField();
+            }
+            function startField() {
+                if (loop || reduceMotion || landing.hidden || !heroInView) return;
+                loop = requestAnimationFrame(tick);
+            }
+            function stopField() {
+                cancelAnimationFrame(loop);
+                loop = 0;
+            }
+
+            let frame = 0;
+            function applyScroll() {
+                frame = 0;
+                const scroll = landing.scrollTop;
+                layers.forEach((layer, index) => {
+                    const depth = (index + 1) / layers.length;
+                    const x = -pointer[0] * 22 * depth;
+                    const y = -pointer[1] * 10 * depth + scroll * (0.45 - 0.08 * index);
+                    layer.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+                });
+                heroInner.style.opacity = Math.max(0, 1 - scroll / (hero.clientHeight * 0.55)).toFixed(3);
+                heroInner.style.transform = `translateY(${(scroll * 0.3).toFixed(1)}px)`;
+                nav.classList.toggle("scrolled", scroll > 24);
+            }
+            const schedule = () => { if (!frame) frame = requestAnimationFrame(applyScroll); };
+
+            const PIXEL_SIZES = [0, 4, 8, 12, 18, 26, 36, 48];
+            function pixelate(node, filterId, level, blur) {
+                if (level <= 0) {
+                    node.style.filter = blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : "";
+                    return;
+                }
+                const size = PIXEL_SIZES[level];
+                const [flood, crop, , , grow] = document.getElementById(filterId).children;
+                const center = size / 2 - 1;
+                flood.setAttribute("x", center);
+                flood.setAttribute("y", center);
+                crop.setAttribute("width", size);
+                crop.setAttribute("height", size);
+                grow.setAttribute("radius", center);
+                node.style.filter = `url(#${filterId}) blur(${blur.toFixed(1)}px)`;
+            }
+
+            const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+            const maxLevel = PIXEL_SIZES.length - 1;
+            function animate(duration, step) {
+                return new Promise((resolve) => {
+                    const start = performance.now();
+                    const tick = (now) => {
+                        const t = Math.min(1, (now - start) / duration);
+                        step(t);
+                        if (t < 1) requestAnimationFrame(tick);
+                        else resolve();
+                    };
+                    requestAnimationFrame(tick);
+                });
+            }
+
+            function resetLanding() {
+                for (const prop of ["filter", "transform", "opacity", "borderRadius"]) landing.style[prop] = "";
+                landing.classList.remove("leaving");
+            }
+
+            let busy = false;
+            async function enterApp() {
+                if (busy || landing.hidden) return;
+                busy = true;
+                landing.classList.add("leaving");
+                app.inert = false;
+                if (reduceMotion) {
+                    await animate(240, (t) => { landing.style.opacity = String(1 - t); });
+                } else {
+                    pixelate(app, "px-in", maxLevel, 6);
+                    await animate(700, (t) => {
+                        const e = ease(t);
+                        pixelate(landing, "px-out", Math.round(e * maxLevel), e * 5);
+                        landing.style.transform = `scale(${(1 - 0.07 * e).toFixed(4)})`;
+                        landing.style.borderRadius = `${(30 * e).toFixed(1)}px`;
+                        landing.style.opacity = t < 0.5 ? "1" : (1 - (t - 0.5) / 0.5).toFixed(3);
+                    });
+                }
+                landing.hidden = true;
+                stopField();
+                resetLanding();
+                if (!reduceMotion) {
+                    await animate(620, (t) => {
+                        const e = 1 - ease(t);
+                        pixelate(app, "px-in", Math.round(e * maxLevel), e * 6);
+                    });
+                }
+                app.style.filter = "";
+                busy = false;
+                document.getElementById("input")?.focus();
+            }
+
+            async function showLanding() {
+                if (busy || !landing.hidden) return;
+                busy = true;
+                app.inert = true;
+                landing.scrollTop = 0;
+                landing.hidden = false;
+                sizeField();
+                drawField(performance.now());
+                applyScroll();
+                startField();
+                if (!reduceMotion) {
+                    await animate(620, (t) => {
+                        const e = 1 - ease(t);
+                        pixelate(landing, "px-out", Math.round(e * maxLevel), e * 5);
+                        landing.style.opacity = Math.min(1, t * 2.2).toFixed(3);
+                    });
+                }
+                resetLanding();
+                busy = false;
+            }
+
+            if (document.documentElement.hasAttribute("data-skip-landing")) {
+                landing.hidden = true;
+                document.documentElement.removeAttribute("data-skip-landing");
+            } else {
+                app.inert = true;
+            }
+
+            for (const button of landing.querySelectorAll("[data-enter]")) button.addEventListener("click", enterApp);
+            document.getElementById("go-home").addEventListener("click", showLanding);
+
+            for (const link of landing.querySelectorAll('a[href^="#lp-"]')) {
+                link.addEventListener("click", (event) => {
+                    event.preventDefault();
+                    document.querySelector(link.getAttribute("href")).scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+                });
+            }
+
+            for (const orb of landing.querySelectorAll(".orb")) {
+                orb.addEventListener("pointermove", (event) => {
+                    const box = orb.getBoundingClientRect();
+                    orb.style.setProperty("--hx", `${20 + ((event.clientX - box.left) / box.width) * 30}%`);
+                    orb.style.setProperty("--hy", `${14 + ((event.clientY - box.top) / box.height) * 26}%`);
+                });
+                orb.addEventListener("pointerleave", () => { orb.style.removeProperty("--hx"); orb.style.removeProperty("--hy"); });
+            }
+
+            hero.addEventListener("pointermove", (event) => {
+                pointer = [event.clientX / window.innerWidth - 0.5, event.clientY / window.innerHeight - 0.5];
+                schedule();
+            });
+            landing.addEventListener("scroll", schedule, { passive: true });
+
+            new IntersectionObserver(([entry]) => {
+                heroInView = entry.isIntersecting;
+                if (heroInView) startField();
+                else stopField();
+            }, { root: landing }).observe(hero);
+
+            const observer = new IntersectionObserver((entries) => {
+                for (const entry of entries) {
+                    if (!entry.isIntersecting) continue;
+                    entry.target.classList.add("in");
+                    observer.unobserve(entry.target);
+                }
+            }, { root: landing, threshold: 0.15 });
+            for (const node of landing.querySelectorAll(".reveal")) observer.observe(node);
+
+            let resizeTimer = 0;
+            window.addEventListener("resize", () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => { sizeField(); drawField(performance.now()); }, 150);
+            });
+            sizeField();
+            drawField(performance.now());
+            applyScroll();
+            startField();
+        </script>
+
         <div class="app is-empty" id="app">
             <aside class="sidebar" id="sidebar" aria-label="Conversations">
                 <div class="sidebar-top">
-                    <div class="brand">
+                    <button type="button" class="brand" id="go-home" title="DeltaLens home">
                         <span class="logo" aria-hidden="true"></span>
                         <span class="brand-name">Delta<span>Lens</span></span>
-                    </div>
+                    </button>
                     <button type="button" class="btn primary block" id="new-chat">New analysis</button>
                 </div>
                 <nav class="history" aria-label="Recent analyses">
@@ -611,24 +1377,72 @@
                                 Ask for figures, rankings and trends, or ask why a metric changed. Answers use the
                                 governed metric definitions, and every number links to the query that produced it.
                             </p>
-                            <div class="capabilities">
-                                <div class="capability">
-                                    <h3>Query data</h3>
-                                    <p>The Query Agent writes read-only SQL against the metric layer and returns the result table, a chart and the SQL.</p>
-                                </div>
-                                <div class="capability">
-                                    <h3>Explain a change</h3>
-                                    <p>The Attribution Agent breaks the metric into drivers, drills into segments and checks business events in the same window.</p>
-                                </div>
-                                <div class="capability">
-                                    <h3>Verified reports</h3>
-                                    <p>The Report Agent writes the report; the Critic traces every number to its source and checks each claim before delivery.</p>
-                                </div>
-                            </div>
-                            <h3 class="examples-title">Try an example</h3>
-                            <div class="examples" id="examples">
-                                <div class="thread-loading"><span class="spinner"></span>Loading…</div>
-                            </div>
+                            <figure class="drill" aria-label="How DeltaLens explains a change">
+                                <p class="drill-title">How a change gets explained</p>
+                                <svg viewBox="0 8 760 160" aria-hidden="true">
+                                    <g class="a" style="--t: 0s">
+                                        <rect x="2" y="56" width="148" height="84" rx="10" fill="#fff" stroke="#e4e6eb" />
+                                        <text x="16" y="80" font-size="12.5" font-weight="600" fill="#1f2329">Metric</text>
+                                        <text x="16" y="96" font-size="10.5" fill="#868e99">vs. baseline</text>
+                                        <circle cx="128" cy="78" r="11" fill="#eef3fd" />
+                                        <text x="128" y="82.5" font-size="12" font-weight="700" fill="#1b4fd8" text-anchor="middle">Δ</text>
+                                        <polyline points="16,114 34,111 52,115 70,110 88,112 106,126 134,129" fill="none" stroke="#1b4fd8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+                                    </g>
+
+                                    <g fill="none" stroke="#c9d8f8" stroke-width="1.5">
+                                        <path class="a wire" style="--t: 0.5s" d="M150 98 C172 98 170 44 192 44" />
+                                        <path class="a wire" style="--t: 0.5s" d="M150 98 C172 98 170 80 192 80" stroke="#1b4fd8" />
+                                        <path class="a wire" style="--t: 0.5s" d="M150 98 C172 98 170 116 192 116" />
+                                        <path class="a wire" style="--t: 0.5s" d="M150 98 C172 98 170 152 192 152" />
+                                    </g>
+                                    <text class="a" style="--t: 0.7s" x="198" y="22" font-size="10" font-weight="600" fill="#868e99" letter-spacing="0.6">SPLIT BY DIMENSION</text>
+                                    <g font-size="11" fill="#4e5969">
+                                        <text class="a" style="--t: 0.75s" x="198" y="48">Segment A</text>
+                                        <text class="a" style="--t: 0.85s" x="198" y="84" fill="#1b4fd8" font-weight="600">Segment B</text>
+                                        <text class="a" style="--t: 0.95s" x="198" y="120">Segment C</text>
+                                        <text class="a" style="--t: 1.05s" x="198" y="156">Segment D</text>
+                                    </g>
+                                    <g fill="#d5dbe3">
+                                        <rect class="a grow" style="--t: 0.8s" x="266" y="39" width="38" height="10" rx="5" />
+                                        <rect class="a grow" style="--t: 0.9s" x="266" y="75" width="118" height="10" rx="5" />
+                                        <rect class="a grow" style="--t: 1s" x="266" y="111" width="26" height="10" rx="5" />
+                                        <rect class="a grow" style="--t: 1.1s" x="266" y="147" width="16" height="10" rx="5" />
+                                    </g>
+                                    <rect class="a grow" style="--t: 1.5s" x="266" y="75" width="118" height="10" rx="5" fill="#1b4fd8" />
+
+                                    <g fill="none" stroke="#c9d8f8" stroke-width="1.5">
+                                        <path class="a wire" style="--t: 1.9s" d="M390 80 C412 80 410 62 432 62" />
+                                        <path class="a wire" style="--t: 1.9s" d="M390 80 C412 80 410 98 432 98" stroke="#1b4fd8" />
+                                        <path class="a wire" style="--t: 1.9s" d="M390 80 C412 80 410 134 432 134" />
+                                    </g>
+                                    <text class="a" style="--t: 2.05s" x="438" y="40" font-size="10" font-weight="600" fill="#868e99" letter-spacing="0.6">DRILL INTO B</text>
+                                    <g font-size="11" fill="#4e5969">
+                                        <text class="a" style="--t: 2.1s" x="438" y="66">B1</text>
+                                        <text class="a" style="--t: 2.2s" x="438" y="102" fill="#1b4fd8" font-weight="600">B2</text>
+                                        <text class="a" style="--t: 2.3s" x="438" y="138">B3</text>
+                                    </g>
+                                    <g fill="#d5dbe3">
+                                        <rect class="a grow" style="--t: 2.15s" x="462" y="57" width="22" height="10" rx="5" />
+                                        <rect class="a grow" style="--t: 2.25s" x="462" y="93" width="96" height="10" rx="5" />
+                                        <rect class="a grow" style="--t: 2.35s" x="462" y="129" width="12" height="10" rx="5" />
+                                    </g>
+                                    <rect class="a grow" style="--t: 2.8s" x="462" y="93" width="96" height="10" rx="5" fill="#1b4fd8" />
+
+                                    <path class="a wire" style="--t: 3.2s" d="M564 98 L600 98" fill="none" stroke="#1b4fd8" stroke-width="1.5" />
+                                    <g class="a" style="--t: 3.4s">
+                                        <rect x="604" y="60" width="154" height="76" rx="10" fill="#fff" stroke="#c9d8f8" />
+                                        <path d="M620 92 V74 M620 75 H634 L631 79.5 L634 84 H620" fill="none" stroke="#1b4fd8" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+                                        <text x="642" y="84" font-size="12.5" font-weight="600" fill="#1f2329">Related event</text>
+                                        <text x="620" y="106" font-size="10.5" fill="#868e99">Matched by scope</text>
+                                        <text x="620" y="120" font-size="10.5" fill="#868e99">and timing</text>
+                                        <circle cx="742" cy="79" r="7" fill="#ebf7f0" />
+                                        <path d="M738.5 79 L741 81.5 L745.5 76.5" fill="none" stroke="#0b7a3e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                                    </g>
+                                    <circle class="a ping" style="--t: 3.6s" cx="604" cy="98" r="10" fill="none" stroke="#1b4fd8" stroke-width="1.5" />
+                                </svg>
+                                <figcaption>Check the metric against its baseline, split it by dimension, drill into the segment that moved, then match it to a business event.</figcaption>
+                            </figure>
+                            <div id="welcome-notice"></div>
                         </section>
                     </div>
                 </div>
@@ -2046,15 +2860,6 @@
                 if (force || near) thread.scrollTop = thread.scrollHeight;
             }
 
-            const KIND_ICONS = { query: "query", attribution: "trend", compound: "report" };
-
-            function renderWelcome(meta) {
-                $("examples").replaceChildren(...meta.examples.map((ex) => el("button", {
-                    type: "button", class: "example",
-                    onclick: () => fillComposer(ex.question, true),
-                }, el("span", { class: "example-kind" }, icon(KIND_ICONS[ex.kind] || "chat", 14), ex.label), el("span", { class: "example-q", text: ex.question }))));
-            }
-
             function fillComposer(text, send = false) {
                 const input = $("input");
                 input.value = text;
@@ -2126,11 +2931,10 @@
                 try {
                     state.meta = await api("/api/meta");
                     setCatalog(state.meta);
-                    renderWelcome(state.meta);
                     $("data-cutoff").textContent = `Data through ${state.meta.last_day}`;
                     $("data-cutoff").hidden = false;
                 } catch {
-                    $("examples").replaceChildren(el("div", { class: "notice crit" }, icon("alert", 18), el("div", { text: "The server is not reachable. Check that the DeltaLens service is running." })));
+                    $("welcome-notice").replaceChildren(el("div", { class: "notice crit" }, icon("alert", 18), el("div", { text: "The server is not reachable. Check that the DeltaLens service is running." })));
                 }
 
                 await loadChats();
