@@ -1,6 +1,6 @@
 # DeltaLens: find out why a metric moved
 
-**Deployed agent:** TODO: add the Cloud Run URL (sign in with a columbia.edu account)
+**Deployed agent:** https://final-project-capstone-agent-git-638774025889.europe-west1.run.app (sign in with a columbia.edu account)
 
 DeltaLens is an analytics agent that answers both what a business metric is and why it changed.
 Fetching a number is the easy part of analytics work. The slow part is explaining a change:
