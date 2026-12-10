@@ -10,7 +10,8 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <script>
-            if (new URLSearchParams(location.search).has("chat")) document.documentElement.setAttribute("data-skip-landing", "");
+            if (location.pathname.startsWith("/reports/")) document.documentElement.setAttribute("data-report-page", "");
+            if (new URLSearchParams(location.search).has("chat") || location.pathname.startsWith("/reports/")) document.documentElement.setAttribute("data-skip-landing", "");
         </script>
         <style>
             /* DeltaLens analysis workspace. Neutral surfaces, one brand blue, status colors only for status. */
@@ -174,6 +175,29 @@
             }
 
             .thread { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+
+            /* /reports/{id}: one saved result on its own page, rendered exactly as in the conversation */
+            .report-brand { display: none; }
+            [data-report-page] .report-brand { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; padding-right: 10px; border-right: 1px solid var(--line); }
+            [data-report-page] .app { grid-template-columns: minmax(0, 1fr); }
+            [data-report-page] .sidebar, [data-report-page] .sidebar-scrim, [data-report-page] .composer-wrap,
+            [data-report-page] #toggle-sidebar, [data-report-page] .open-report { display: none; }
+            [data-report-page] .thread-inner { max-width: 1180px; }
+            .report-page { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
+            .report-page .report-toc { display: none; }
+            .report-nav { position: sticky; top: 0; display: grid; gap: 2px; font-size: 13px; }
+            .report-nav-title { margin: 0 0 6px 10px; font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-3); }
+            .report-nav button { display: flex; gap: 8px; padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: var(--text-2); text-align: left; line-height: 1.4; }
+            .report-nav button:hover { background: var(--line-2); color: var(--text); }
+            .report-nav button.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+            .report-nav .n { min-width: 18px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+            .report-nav button.active .n { color: var(--brand); }
+            .report-nav hr { margin: 6px 10px; border: 0; border-top: 1px solid var(--line); }
+            @media (max-width: 1000px) {
+                .report-page { display: block; }
+                .report-nav { display: none; }
+                .report-page .report-toc { display: flex; }
+            }
             .thread-inner { max-width: var(--content-w); margin: 0 auto; padding: 28px 24px 40px; display: flex; flex-direction: column; gap: 22px; }
             .app.is-empty .thread-inner { min-height: 100%; justify-content: center; }
             .thread-loading { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 13px; padding: 12px 0; }
@@ -1371,6 +1395,7 @@
 
             <main class="main">
                 <header class="topbar">
+                    <a class="report-brand" href="/" title="DeltaLens workspace"><span class="logo" aria-hidden="true"></span><span class="brand-name">Delta<span>Lens</span></span></a>
                     <button type="button" class="icon-btn" id="toggle-sidebar" aria-label="Toggle sidebar"></button>
                     <h1 class="topbar-title" id="chat-title">New analysis</h1>
                     <span class="pill" id="data-cutoff" hidden></span>
@@ -2449,7 +2474,7 @@
                 const actions = el("div", { class: "actions" });
                 if (r.report) {
                     actions.append(
-                        el("a", { class: "btn ghost", href: `/reports/${encodeURIComponent(r.request_id)}`, target: "_blank", rel: "noopener" }, icon("external", 15), el("span", { class: "label", text: "Open report" })),
+                        el("a", { class: "btn ghost open-report", href: `/reports/${encodeURIComponent(r.request_id)}`, target: "_blank", rel: "noopener" }, icon("external", 15), el("span", { class: "label", text: "Open report" })),
                         button("JSON", { iconName: "download", onClick: () => download(`${r.request_id}.json`, JSON.stringify(r.report, null, 2), "application/json") }));
                 }
                 return el("div", { class: "answer-meta" },
@@ -2662,6 +2687,67 @@
                 setUrl(chatId);
                 $("input").placeholder = last && last.clarification ? "Reply to the question above…" : "Ask a follow-up…";
                 $("thread").scrollTop = $("thread").scrollHeight;
+            }
+
+            /** The /reports/{id} page: one saved result, rendered the same way as in its conversation. */
+            async function openReportPage(requestId) {
+                showWelcome(false);
+                const loading = el("div", { class: "thread-loading" }, el("span", { class: "spinner" }), "Loading report…");
+                $("messages").append(loading);
+                let view;
+                try {
+                    view = await api(`/api/results/${encodeURIComponent(requestId)}`);
+                } catch (error) {
+                    loading.replaceWith(el("div", { class: "notice crit" }, icon("alert", 18), el("div", { text: error.message })));
+                    return;
+                }
+                loading.remove();
+                setTitle(view.result.question);
+                const turn = el("div", { class: "turn assistant" }, el("div", { class: "answer" }, renderResult(view).node));
+                const report = turn.querySelector(".report");
+                $("messages").append(report ? el("div", { class: "report-page" }, reportNav(report), turn) : turn);
+            }
+
+            /** Side contents for the report page: jump to a part of the report and highlight the part being read. */
+            function reportNav(report) {
+                const items = [{ label: "Overview", target: report.querySelector(".report-head") }];
+                for (const s of report.querySelectorAll(":scope > .report-section")) {
+                    items.push({ num: s.querySelector(".section-num")?.textContent, label: s.querySelector(".section-title")?.textContent, target: s });
+                }
+                const rest = [];
+                for (const block of report.querySelectorAll(":scope > .report-block, :scope > details.report-fold")) {
+                    const label = block.tagName === "DETAILS" ? block.querySelector("summary").textContent.split(":")[0] : block.querySelector("h3")?.textContent;
+                    if (label) rest.push({ label, target: block });
+                }
+                const nav = el("nav", { class: "report-nav", "aria-label": "Report contents" }, el("p", { class: "report-nav-title", text: "Contents" }));
+                const buttons = new Map();
+                let pinnedUntil = 0; // after a click, keep the clicked item active while the page scrolls
+                const activate = (target) => {
+                    buttons.forEach((b) => b.classList.remove("active"));
+                    buttons.get(target)?.classList.add("active");
+                };
+                const add = (item) => {
+                    const b = el("button", {
+                        type: "button",
+                        onclick: () => {
+                            if (item.target.tagName === "DETAILS") item.target.open = true;
+                            activate(item.target);
+                            pinnedUntil = Date.now() + 1000;
+                            item.target.scrollIntoView({ behavior: "smooth", block: "start" });
+                        },
+                    }, el("span", { class: "n", text: item.num || "" }), el("span", { text: item.label }));
+                    buttons.set(item.target, b);
+                    nav.append(b);
+                };
+                items.forEach(add);
+                if (rest.length) nav.append(el("hr"));
+                rest.forEach(add);
+                const seen = new IntersectionObserver((entries) => {
+                    if (Date.now() < pinnedUntil) return;
+                    for (const e of entries.filter((x) => x.isIntersecting)) activate(e.target);
+                }, { root: $("thread"), rootMargin: "-15% 0px -70% 0px" });
+                buttons.forEach((_, target) => seen.observe(target));
+                return nav;
             }
 
             function addUserMessage(text) {
@@ -2973,6 +3059,10 @@
                     $("welcome-notice").replaceChildren(el("div", { class: "notice crit" }, icon("alert", 18), el("div", { text: "The server is not reachable. Check that the DeltaLens service is running." })));
                 }
 
+                if (document.documentElement.hasAttribute("data-report-page")) {
+                    await openReportPage(decodeURIComponent(location.pathname.split("/")[2] || ""));
+                    return;
+                }
                 await loadChats();
                 const chatId = new URLSearchParams(location.search).get("chat");
                 if (chatId) await openChat(chatId);

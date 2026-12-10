@@ -43,7 +43,7 @@ load_dotenv(ROOT / ".env")
 os.environ.setdefault("METRICS_DATA_DIR", "data/business-records/generated")
 
 from fastapi import FastAPI, HTTPException, Request  # noqa: E402
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
 from agent.attribution_agent import AttributionResult, AttributionTask, run_attribution  # noqa: E402
@@ -53,7 +53,7 @@ from agent.planner_agent.planner_routing import (  # noqa: E402
     RouteDecision, SplitDecision, _metric_names, route_question, split_question,
 )
 from agent.query_agent.query import QueryResult, run_query  # noqa: E402
-from agent.report_agent.render import display_name, render_html, resolve_chart  # noqa: E402
+from agent.report_agent.render import display_name, resolve_chart  # noqa: E402
 from agent.report_agent.report_agent import ChartData, ChartDraft  # noqa: E402
 from agent.vertex import VERTEX_MODEL, configure_vertex_cli  # noqa: E402
 from MCP.metrics.get_metric import get_metric  # noqa: E402
@@ -741,13 +741,13 @@ def get_query(query_id: str, request: Request):
             "rows": rows[:EVIDENCE_ROWS], "rows_shown": min(len(rows), EVIDENCE_ROWS)}
 
 
-@app.get("/reports/{request_id}", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/reports/{request_id}", include_in_schema=False)
 def report_page(request_id: str, request: Request):
+    """The workspace page in report mode: it renders this result the same way the conversation does."""
     record = store.load(request_id, current_user(request))
-    report = (record or {}).get("result", {}).get("report")
-    if not report:
+    if not (record or {}).get("result", {}).get("report"):
         raise HTTPException(status_code=404, detail="Report not found.")
-    return HTMLResponse(render_html(report))
+    return FileResponse(INDEX_HTML, headers={"Cache-Control": "no-cache"})
 
 
 @app.exception_handler(HTTPException)
